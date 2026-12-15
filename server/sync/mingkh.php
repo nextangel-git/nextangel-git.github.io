@@ -358,7 +358,7 @@ final class JksMingkhSync {
             }
             if (count($portfolio)!==count($registry)) throw new RuntimeException('Missing technical data for a GIS house');
             $membership=$this->report['membership'];
-            $out=$this->rebuild($records,$geo,$others,$houses,$portfolio);
+            $out=$this->rebuild($records,$geo,$others,$houses,$portfolio,[JksMapPoints::class,'lookup']);
             $this->report['membership']=$membership;
         } else {
             $meta['sourceHouseCount']=count($registry);
@@ -369,7 +369,7 @@ final class JksMingkhSync {
         $out['gis-links.json']=$links;
         return [$out,$records];
     }
-    public function rebuild(array $records, array $housesGeo, array $competitors, array $houses, array $portfolio): array {
+    public function rebuild(array $records, array $housesGeo, array $competitors, array $houses, array $portfolio, ?callable $lookup=null): array {
         $this->report=['warnings'=>[], 'ownershipRisks'=>[]];
         if (count($records)<100 || count($records)>500 || !$housesGeo || !$houses) throw new RuntimeException('Dataset size invalid');
         $byAddress=[]; $missingUk=0;
@@ -426,6 +426,14 @@ final class JksMingkhSync {
                 }
                 // Membership and dates are from GIS, technical totals from house cards.
                 foreach (['area','flats','ukSince'] as $field) $house[$field]=$own[$key][$field];
+                if (isset($record['lat'],$record['lon'])) unset($house['coordinateSource']);
+                if (in_array(null,$coordinates,true) && $lookup) {
+                    $fallback=$lookup($street,$num);
+                    if ($fallback) {
+                        $coordinates=[$fallback['lat'],$fallback['lon']];
+                        $house['coordinateSource']='Яндекс Карты';
+                    }
+                }
                 [$house['lat'],$house['lon']]=$coordinates;
                 if ($house['lat']===null || $house['lon']===null) throw new RuntimeException('Active house has no verified map coordinates');
                 $house['sourceUrl']=$record['sourceUrl'];
@@ -585,5 +593,47 @@ final class JksCity {
             $matched<count($links['houses'])*.95 || $jks<count($links['houses'])*.9) throw new RuntimeException('Incomplete city registry');
         ksort($this->houses,SORT_NATURAL);
         return ['date'=>$date,'houses'=>array_values($this->houses)];
+    }
+}
+
+final class JksMapPoints {
+    public static function lookup(string $street,string $num): ?array {
+        $address='Красноярский край, Сосновоборск, '.(str_starts_with($street,'пр-т ') ? 'проспект '.substr($street,strlen('пр-т ')) : 'улица '.$street).', '.$num;
+        $curl=curl_init('https://yandex.ru/maps/?text='.rawurlencode($address));
+        curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>18,
+            CURLOPT_ENCODING=>'',CURLOPT_MAXFILESIZE=>3145728,CURLOPT_HTTPHEADER=>['Accept-Language: ru-RU'],
+            CURLOPT_FOLLOWLOCATION=>false]);
+        $html=curl_exec($curl);
+        if (!is_string($html) || curl_getinfo($curl,CURLINFO_HTTP_CODE)!==200) return null;
+        return self::parse($html,$street,$num);
+    }
+    public static function parse(string $html,string $street,string $num): ?array {
+        $prefix=str_starts_with($street,'пр-т ') ? 'проспект '.substr($street,strlen('пр-т ')) : 'улица '.$street;
+        if (substr_count($html,'class="toponym-card-title-view__description"')!==1 ||
+            !preg_match('~class="toponym-card-title-view__description">([^<]+)</div>.{0,1800}?class="toponym-card-title-view__coords-badge">(\d+\.\d+),\s*(\d+\.\d+)<~su',$html,$m)) return null;
+        $addr=html_entity_decode($m[1],ENT_QUOTES|ENT_HTML5,'UTF-8');
+        if (JksMingkhSync::key($addr,'')!==JksMingkhSync::key($prefix.', '.$num.', Сосновоборск, Красноярский край','')) return null;
+        $lat=(float)$m[2]; $lon=(float)$m[3];
+        if ($lat<56.07 || $lat>56.16 || $lon<93.27 || $lon>93.4) return null;
+        return compact('lat','lon');
+    }
+    public static function fill(array $city,array $technical,array $saved,callable $lookup): array {
+        $known=[]; $cache=[]; $points=[]; $attempts=0;
+        foreach ($technical as $t) if (empty($t['archived']) && isset($t['lat'],$t['lon']))
+            $known[JksMingkhSync::key($t['street'],$t['num'])]=true;
+        foreach ($saved as $p) $cache[$p['guid']]=$p;
+        foreach ($city as $h) {
+            $key=JksMingkhSync::key($h['street'],$h['num']);
+            if (isset($known[$key])) continue;
+            $p=$cache[$h['guid']] ?? null;
+            if ($p && JksMingkhSync::key($p['street'],$p['num'])===$key) {
+                $points[]=$p;
+                continue;
+            }
+            if (++$attempts>8) continue;
+            $xy=$lookup($h['street'],$h['num']);
+            if ($xy) $points[]=['guid'=>$h['guid'],'street'=>$h['street'],'num'=>$h['num'],'source'=>'Яндекс Карты']+$xy;
+        }
+        return $points;
     }
 }

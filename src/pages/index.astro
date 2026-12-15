@@ -76,9 +76,10 @@ function tagFor(title) {
         ))}
       </div>
       <p class="map-note">Дома и управляющие организации — <a href="https://dom.gosuslugi.ru/#!/houses" target="_blank" rel="noopener">ГИС ЖКХ ↗</a> от {cityDate.split('-').reverse().join('.')}.
-        Характеристики и координаты — <a href="https://dom.mingkh.ru/krasnoyarskiy-kray/sosnovoborsk/" target="_blank" rel="noopener">МинЖКХ ↗</a> от <time datetime={mingkhSync.checkedAt}>{mingkhSync.checkedAt.split('-').reverse().join('.')}</time>.</p>
+        Характеристики и координаты — <a href="https://dom.mingkh.ru/krasnoyarskiy-kray/sosnovoborsk/" target="_blank" rel="noopener">МинЖКХ ↗</a> от <time datetime={mingkhSync.checkedAt}>{mingkhSync.checkedAt.split('-').reverse().join('.')}</time>.
+        Если координат нет в МинЖКХ, используем <a href="https://yandex.ru/maps/20670/sosnovoborsk/" target="_blank" rel="noopener">Яндекс Карты ↗</a>.</p>
       {unmapped.length > 0 && <details class="unmapped">
-        <summary>Без координат в МинЖКХ ({unmapped.length})</summary>
+        <summary>Пока без координат ({unmapped.length})</summary>
         <ul>{unmapped.map(h => <li><a href={h.gisUrl} target="_blank" rel="noopener">{formatAddress(h)} ↗</a> — {h.uk}</li>)}</ul>
       </details>}
       <div id="map" class="map" role="application" aria-label="Многоквартирные дома Сосновоборска и управляющие организации"></div>
@@ -275,10 +276,11 @@ function tagFor(title) {
     for (const c of competitorHouses) {
       if (!hasCoordinates(c)) continue;
       bounds.push([c.lat, c.lon]);
+      const pointSource = c.coordinateSource ? `<small>Координаты — ${esc(c.coordinateSource)}</small><br>` : '';
       const facts = [c.year && c.year + ' г.', c.floors && 'Этажей — ' + c.floors, c.flats && 'Квартир — ' + c.flats].filter(Boolean).join(' · ');
       L.marker([c.lat, c.lon], { icon: markerIcon(orgColor(c.uk), false), title: `${c.street}, ${c.num}` })
         .addTo(map)
-        .bindPopup(`<strong>${esc(formatAddress(c))}</strong><br>${esc(c.uk)}<br>${facts ? '<small>' + esc(facts) + '</small><br>' : ''}<a href="${esc(c.gisUrl)}" target="_blank" rel="noopener">Карточка ГИС ЖКХ ↗</a>`);
+        .bindPopup(`<strong>${esc(formatAddress(c))}</strong><br>${esc(c.uk)}<br>${facts ? '<small>' + esc(facts) + '</small><br>' : ''}${pointSource}<a href="${esc(c.gisUrl)}" target="_blank" rel="noopener">Карточка ГИС ЖКХ ↗</a>`);
     }
     if (bounds.length) map.fitBounds(bounds, { padding: [24, 24] });
   </script>

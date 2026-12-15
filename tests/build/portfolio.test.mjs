@@ -41,11 +41,16 @@ test('home disclosure banner leads to the house picker without obsolete categori
   assert.equal(banner.querySelectorAll('.disc-card').length, 0);
 });
 
-test('city ownership comes from GIS, markers only from matched technical cards', () => {
+test('city ownership comes from GIS, markers use verified backup coordinates when needed', () => {
   const city = data('gis-city');
   const own = data('houses').filter(h => !h.archived);
   const external = otherManagedHouses(own, city.houses);
   const cards = new Map(data('competitors').map(h => [addressKey(h), h]));
+  for (const point of data('map-points')) {
+    const key = addressKey(point);
+    assert.ok(point.lat > 56.07 && point.lat < 56.16 && point.lon > 93.27 && point.lon < 93.4);
+    if (external.some(h => h.guid === point.guid && addressKey(h) === key) && !Number.isFinite(cards.get(key)?.lat)) cards.set(key, point);
+  }
   const noPin = external.filter(h => !Number.isFinite(cards.get(addressKey(h))?.lat) ||
     !Number.isFinite(cards.get(addressKey(h))?.lon));
   assert.equal(new Set(city.houses.map(addressKey)).size, city.houses.length);

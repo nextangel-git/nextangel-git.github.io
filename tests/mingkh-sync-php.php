@@ -131,4 +131,15 @@ $point=array_values(array_filter($out['houses_geo.json'],fn($h)=>empty($h['archi
 mkCheck($point['ukSince']==='01.02.2020' && $point['area']===1234.5 && $point['lat']===56.2,'GIS date, Mingkh attributes and cached coordinates');
 [$again,$records]=$fixture->syncRegistry($gis,$out['houses.json'],$out['houses_geo.json'],$out['competitors.json'],$out['gis-links.json'],$out['mingkh_sync.json'],false);
 mkCheck(!$records && $again['houses.json']===$out['houses.json'],'Daily GIS check independent of technical refresh');
+$html='<div class="toponym-card-title-view__description">проспект Мира, 6, Сосновоборск, Красноярский край</div><div class="toponym-card-title-view__coords-badge">56.115715, 93.318600<span></span></div>';
+$xy=JksMapPoints::parse($html,'пр-т Мира','6');
+mkCheck($xy===['lat'=>56.115715,'lon'=>93.3186],'Coordinates from exact house');
+mkCheck(JksMapPoints::parse($html,'пр-т Мира','8')===null && JksMapPoints::parse($html.$html,'пр-т Мира','6')===null,'Wrong house or ambiguous result');
+mkCheck(JksMapPoints::parse(str_replace('56.115715','66.115715',$html),'пр-т Мира','6')===null,'Out of town');
+$city=[['street'=>'пр-т Мира','num'=>'6','guid'=>'a']];
+$cache=JksMapPoints::fill($city,[],[],fn()=>$xy);
+$never=static function(){ throw new RuntimeException('Unexpected map lookup'); };
+mkCheck(count($cache)===1 && JksMapPoints::fill($city,[],$cache,$never)===$cache,'Reused cached point');
+mkCheck(JksMapPoints::fill($city,[$city[0]+$xy],$cache,$never)===[],'Mingkh wins');
+mkCheck(JksMapPoints::fill([['guid'=>'b']+$city[0]],[],$cache,fn()=>null)===[],'No reuse after identity change');
 echo json_encode(['passed'=>$passed,'network_used'=>false]) . "\n";

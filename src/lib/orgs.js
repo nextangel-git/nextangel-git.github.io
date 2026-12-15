@@ -2,19 +2,28 @@
 // остальные — по убыванию количества домов.
 import competitors from '../data/competitors.json';
 import houses from '../data/houses.json';
+import points from '../data/map-points.json';
 import registry from '../data/gis-city.json';
 import { addressKey, otherManagedHouses } from './public-safety.js';
 
 // The live JKS license list takes precedence over the periodic city export.
 const tech = new Map(competitors.map(h => [addressKey(h), h]));
+const fallback = new Map(points.map(p => [p.guid, p]));
+export const hasCoordinates = h => Number.isFinite(h?.lat) && Number.isFinite(h?.lon);
+function locationFor(h) {
+  const card = tech.get(addressKey(h));
+  if (hasCoordinates(card)) return card;
+  const point = fallback.get(h.guid);
+  if (!hasCoordinates(point) || addressKey(point) !== addressKey(h)) return card;
+  return { ...card, lat: point.lat, lon: point.lon, coordinateSource: point.source };
+}
 export const competitorHouses = otherManagedHouses(houses, registry.houses).map(h => ({
-  ...tech.get(addressKey(h)),
+  ...locationFor(h),
   ...h,
   uk: h.ogrn === '1067760313180' ? 'УК уточняется' : h.uk,
   gisUrl: 'https://dom.gosuslugi.ru/#!/house-view?guid=' + encodeURIComponent(h.guid) + '&typeCode=1',
 }));
 export const formatAddress = h => (h.street.startsWith('пр-т ') ? '' : 'ул. ') + h.street + ', ' + h.num;
-export const hasCoordinates = h => Number.isFinite(h.lat) && Number.isFinite(h.lon);
 export const cityDate = registry.date;
 
 

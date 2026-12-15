@@ -142,7 +142,7 @@ function jksSyncRun(string $directory, array $arguments): int {
             try {
                 $github = new JksSyncGithub();
                 $paths = $kind === 'vk' ? ['src/data/vk_posts.json', 'SUMMARY.md'] : ['src/data/houses_geo.json', 'src/data/competitors.json', 'src/data/houses.json', 'src/data/mingkh_sync.json', 'src/data/gis-links.json', 'SUMMARY.md'];
-                if ($kind==='city') $paths=['src/data/gis-city.json','src/data/gis-links.json','SUMMARY.md'];
+                if ($kind==='city') $paths=['src/data/gis-city.json','src/data/gis-links.json','src/data/competitors.json','src/data/houses_geo.json','src/data/map-points.json','SUMMARY.md'];
                 $stage('github_snapshot');
                 $snapshot = $github->snapshot($paths);
                 $http = new JksSyncHttp();
@@ -158,7 +158,11 @@ function jksSyncRun(string $directory, array $arguments): int {
                         json_decode($snapshot['files']['src/data/gis-city.json']['content'],true,64,JSON_THROW_ON_ERROR),
                         json_decode($snapshot['files']['src/data/gis-links.json']['content'],true,64,JSON_THROW_ON_ERROR)
                     );
-                    $candidate=['gis-city.json'=>$city];
+                    $stage('map_points');
+                    $read = static fn($name)=>json_decode($snapshot['files']['src/data/'.$name]['content'],true,64,JSON_THROW_ON_ERROR);
+                    $points=JksMapPoints::fill($city['houses'],array_merge($read('competitors.json'),$read('houses_geo.json')),
+                        $read('map-points.json'),[JksMapPoints::class,'lookup']);
+                    $candidate=['gis-city.json'=>$city,'map-points.json'=>$points];
                     $records=$city['houses'];
                     $state['export_date']=$city['date'];
                 }

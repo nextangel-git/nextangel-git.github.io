@@ -94,7 +94,7 @@ final class JksSyncHttp {
 
 final class JksSyncGithub {
     const REPO = '/repos/nextangel-git/nextangel-git.github.io';
-    const WRITE_PATHS = ['src/data/vk_posts.json','src/data/houses_geo.json','src/data/competitors.json','src/data/houses.json','src/data/mingkh_sync.json','src/data/gis-links.json','src/data/gis-city.json','SUMMARY.md'];
+    const WRITE_PATHS = ['src/data/vk_posts.json','src/data/houses_geo.json','src/data/competitors.json','src/data/houses.json','src/data/mingkh_sync.json','src/data/gis-links.json','src/data/gis-city.json','src/data/map-points.json','SUMMARY.md'];
     const READ_PATHS = self::WRITE_PATHS;
     const LIMIT = 2097152;
     private $token;
