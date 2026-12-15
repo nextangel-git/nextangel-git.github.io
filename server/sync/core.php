@@ -94,7 +94,7 @@ final class JksSyncHttp {
 
 final class JksSyncGithub {
     const REPO = '/repos/nextangel-git/nextangel-git.github.io';
-    const WRITE_PATHS = ['src/data/vk_posts.json','src/data/houses_geo.json','src/data/competitors.json','src/data/houses.json','src/data/mingkh_sync.json','src/data/gis-links.json','SUMMARY.md'];
+    const WRITE_PATHS = ['src/data/vk_posts.json','src/data/houses_geo.json','src/data/competitors.json','src/data/houses.json','src/data/mingkh_sync.json','src/data/gis-links.json','src/data/gis-city.json','SUMMARY.md'];
     const READ_PATHS = self::WRITE_PATHS;
     const LIMIT = 2097152;
     private $token;
@@ -180,7 +180,7 @@ final class JksSyncGithub {
             if (!is_string($content) || trim($content) === '' || strlen($content) > self::LIMIT || !preg_match('//u', $content)) throw new JksSyncError('sync_content_invalid');
             if ($path !== 'SUMMARY.md') {
                 $decoded = json_decode($content);
-                if (json_last_error() !== JSON_ERROR_NONE || (in_array($path,['src/data/mingkh_sync.json','src/data/gis-links.json'],true) ? !is_object($decoded) : !is_array($decoded))) throw new JksSyncError('sync_json_invalid');
+                if (json_last_error() !== JSON_ERROR_NONE || (in_array($path,['src/data/mingkh_sync.json','src/data/gis-links.json','src/data/gis-city.json'],true) ? !is_object($decoded) : !is_array($decoded))) throw new JksSyncError('sync_json_invalid');
             }
             if ($content !== $snapshot['files'][$path]['content']) $changes[$path] = $content;
         }

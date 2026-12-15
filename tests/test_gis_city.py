@@ -1,4 +1,8 @@
 import io
+import json
+import os
+import subprocess
+import shutil
 import tarfile
 import unittest
 from scripts import gis_city as city
@@ -49,3 +53,37 @@ class CityTest(unittest.TestCase):
     def test_schema_change_rejected(self):
         with self.assertRaises(ValueError):
             list(city.rows(io.BytesIO(b'unexpected\n')))
+
+    @unittest.skipUnless(shutil.which(os.environ.get('PHP_BIN', 'php')), 'PHP not found')
+    def test_nic_reader_crosses_tar_and_csv_boundaries(self):
+        source = json.loads((city.DATA / 'gis-city.json').read_bytes())
+        sample = io.BytesIO()
+        with tarfile.open(fileobj=sample, mode='w:gz', format=tarfile.GNU_FORMAT) as archive:
+            for name, houses in [('Адыгея', []), ('Красноярский край_1', source['houses'][:80]),
+                                 ('Красноярский край_2', source['houses'][80:]), ('Крым', [])]:
+                item = tarfile.TarInfo('Сведения по ОЖФ ' + name + '.csv')
+                data = [csv_part(1).splitlines()[0]]
+                for h in houses:
+                    row = csv_part(1, h['ogrn']).splitlines()[1].decode().split('|')
+                    street = h['street'].replace('пр-т ', 'пр-кт. ') if h['street'].startswith('пр-т ') else 'ул. ' + h['street']
+                    row[0] = '662501, Красноярский край, г. Сосновоборск, ' + street + ', д. ' + h['num'].replace(' корпус ', ', корп. ')
+                    row[20] = h['guid']
+                    row[7] = h['uk']
+                    data.append('|'.join(row).encode())
+                block = b'\r\n'.join(data)
+                item.size = len(block)
+                archive.addfile(item, io.BytesIO(block))
+        php = '''
+            require 'server/sync/cron.php';
+            $old=json_decode(file_get_contents('src/data/gis-city.json'),true);
+            $links=json_decode(file_get_contents('src/data/gis-links.json'),true);
+            $reader=new JksCity($old);
+            $z=inflate_init(ZLIB_ENCODING_GZIP);
+            while (!feof(STDIN)) {
+                if ($reader->feed(inflate_add($z,fread(STDIN,37),ZLIB_SYNC_FLUSH))) break;
+            }
+            echo json_encode($reader->result($old['date'],$old,$links)['houses']);
+        '''
+        result = subprocess.run([os.environ.get('PHP_BIN','php'), '-r', php], input=sample.getvalue(),
+                                capture_output=True, cwd=city.ROOT, check=True)
+        self.assertCountEqual(json.loads(result.stdout), source['houses'])

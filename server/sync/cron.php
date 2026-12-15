@@ -21,8 +21,8 @@ function jksSyncDue(string $kind, array $state, int $now): bool {
     if ($kind === 'vk') return $now - $last >= 3500;
     if (!$last) return true;
     $local = (new DateTimeImmutable('@' . $now))->setTimezone(new DateTimeZone('Asia/Krasnoyarsk'));
-    if ($kind==='gis') {
-        $daily=$local->setTime(8,17);
+    if ($kind==='gis' || $kind==='city') {
+        $daily=$local->setTime($kind==='city' ? 9 : 8,17);
         if ($local<$daily) $daily=$daily->modify('-1 day');
         return $last<$daily->getTimestamp();
     }
@@ -61,7 +61,7 @@ function jksSyncInstallShutdown(?array &$active, ?string &$reserve): void {
 
 // Caller must own cron.lock. A stale running state can only be recovered once the old lock is free.
 function jksSyncRecoverInterrupted(string $directory): void {
-    foreach (['vk','mingkh'] as $kind) {
+    foreach (['vk','mingkh','city'] as $kind) {
         $path=$directory.'/'.$kind.'-status.json';
         if (!is_file($path)) continue;
         $state=json_decode(file_get_contents($path),true,32,JSON_THROW_ON_ERROR);
@@ -93,7 +93,7 @@ function jksSyncSummary(string $summary, string $kind, array $changes, int $coun
         foreach (explode("\n", $match[1]) as $line) if (strpos($line, '- ') === 0) $lines[] = $line;
     }
     $time = (new DateTimeImmutable('now', new DateTimeZone('Asia/Krasnoyarsk')))->format('d.m.Y H:i');
-    $label = $kind === 'vk' ? 'VK' : 'ГИС ЖКХ и МинЖКХ';
+    $label = match($kind) { 'vk'=>'VK', 'city'=>'Городской реестр ГИС ЖКХ', default=>'ГИС ЖКХ и МинЖКХ' };
     $line = '- ' . $time . ' (Красноярск): cron NIC.RU, ' . $label . '; получено записей: ' . $count . '; обновлены ' . implode(', ', array_keys($changes)) . '. Сборку и доставку выполняет GitHub Actions.';
     if (!empty($report['membership'])) $line .= ' Перечень УК: '.$report['membership']['active'].' домов; добавлено '.$report['membership']['added'].', архивировано '.$report['membership']['removed'].'.';
     if (!empty($report['ownershipRisks'])) $line .= ' Расхождения перечня УК и отдельных карточек МинЖКХ: ' . count($report['ownershipRisks']) . '; состав взят из ГИС ЖКХ.';
@@ -123,8 +123,9 @@ function jksSyncRun(string $directory, array $arguments): int {
     $exit = 0;
     try {
         jksSyncRecoverInterrupted($directory);
-        foreach (['vk', 'mingkh'] as $kind) {
-            if (($settings[$kind] ?? false) !== true) continue;
+        foreach (['vk', 'mingkh', 'city'] as $kind) {
+            if (($settings[$kind==='city' ? 'mingkh' : $kind] ?? false) !== true) continue;
+            if ($kind==='city' && in_array('--only=mingkh',$arguments,true)) continue;
             if (in_array('--only=' . ($kind === 'vk' ? 'mingkh' : 'vk'), $arguments, true)) continue;
             $statePath = $directory . '/' . $kind . '-status.json';
             $state = is_file($statePath) ? json_decode(file_get_contents($statePath), true, 32, JSON_THROW_ON_ERROR) : [];
@@ -141,6 +142,7 @@ function jksSyncRun(string $directory, array $arguments): int {
             try {
                 $github = new JksSyncGithub();
                 $paths = $kind === 'vk' ? ['src/data/vk_posts.json', 'SUMMARY.md'] : ['src/data/houses_geo.json', 'src/data/competitors.json', 'src/data/houses.json', 'src/data/mingkh_sync.json', 'src/data/gis-links.json', 'SUMMARY.md'];
+                if ($kind==='city') $paths=['src/data/gis-city.json','src/data/gis-links.json','SUMMARY.md'];
                 $stage('github_snapshot');
                 $snapshot = $github->snapshot($paths);
                 $http = new JksSyncHttp();
@@ -149,6 +151,16 @@ function jksSyncRun(string $directory, array $arguments): int {
                 if ($kind === 'vk') {
                     $records=$source->collect();
                     $candidate=['vk_posts.json'=>$records];
+                }
+                elseif ($kind==='city') {
+                    $stage('city_export');
+                    $city=JksCity::update(
+                        json_decode($snapshot['files']['src/data/gis-city.json']['content'],true,64,JSON_THROW_ON_ERROR),
+                        json_decode($snapshot['files']['src/data/gis-links.json']['content'],true,64,JSON_THROW_ON_ERROR)
+                    );
+                    $candidate=['gis-city.json'=>$city];
+                    $records=$city['houses'];
+                    $state['export_date']=$city['date'];
                 }
                 else {
                     $read = static function ($name) use ($snapshot) { return json_decode($snapshot['files']['src/data/' . $name]['content'], true, 64, JSON_THROW_ON_ERROR); };
@@ -168,7 +180,7 @@ function jksSyncRun(string $directory, array $arguments): int {
                     if (jksSyncCanonical($previous) !== jksSyncCanonical($data)) $changes[$path] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
                 }
                 $report = method_exists($source, 'getReport') ? $source->getReport() : [];
-                $count=$kind==='vk' ? count($records) : count($registry);
+                $count=$kind==='mingkh' ? count($registry) : count($records);
                 $state['records'] = $count; $state['changed_files'] = array_keys($changes); $state['report'] = $report;
                 if ($changes) {
                     if ($dry) {

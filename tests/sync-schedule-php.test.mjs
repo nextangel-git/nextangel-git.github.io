@@ -9,7 +9,7 @@ const available=spawnSync(php,['-v'],{windowsHide:true}).status===0;
 test('NIC sync schedule keeps Krasnoyarsk monthly slot, retries and bounded SUMMARY history',{skip:!available&&'Set PHP_BIN'},()=>{
   const result=spawnSync(php,['tests/sync-schedule-php.php'],{encoding:'utf8',windowsHide:true});
   assert.equal(result.status,0,result.stdout+result.stderr);
-  const report=JSON.parse(result.stdout);assert.equal(report.passed,25);assert.equal(report.network_used,false);
+  const report=JSON.parse(result.stdout);assert.equal(report.passed,27);assert.equal(report.network_used,false);
 });
 
 test('NIC shutdown diagnostics survive fatal memory exhaustion and omit raw errors',{skip:!available&&'Set PHP_BIN'},async t=>{

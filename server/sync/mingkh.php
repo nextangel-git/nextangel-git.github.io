@@ -31,7 +31,7 @@ final class JksMingkhSync {
         if (self::lower($street) === '9-й пятилетки') $street = '9-й Пятилетки';
         return [$street, $num];
     }
-    private static function key(string $street, string $num): string {
+    public static function key(string $street, string $num): string {
         $street = preg_replace('/\A(?:ул\.|улица)\s*/u', '', self::lower(self::text($street)));
         $street = preg_replace('/\A(?:пр-кт|пр-т|проспект)\s*/u', '', $street);
         return str_replace('ё','е',$street) . '|' . self::lower(self::text($num));
@@ -453,5 +453,137 @@ final class JksMingkhSync {
         usort($resultHouses,$sort); usort($resultGeo,$sort); usort($resultCompetitors,$sort);
         $meta=['checkedAt'=>(new DateTimeImmutable('now',new DateTimeZone('Asia/Krasnoyarsk')))->format('Y-m-d'),'companyUrl'=>self::COMPANY,'sourceHouseCount'=>count($own)];
         return ['houses.json'=>$resultHouses,'houses_geo.json'=>$resultGeo,'competitors.json'=>$resultCompetitors,'mingkh_sync.json'=>$meta];
+    }
+}
+
+// Streaming reader for the official nationwide OZhF export. No archive extraction on disk.
+final class JksCity {
+    private const EXPORT='https://dom.gosuslugi.ru/egisso/rao';
+    private string $header='', $line='';
+    private int $left=0, $padding=0;
+    private bool $target=false, $schema=false, $finished=false;
+    private array $houses=[], $ids=[], $names=[];
+    public function __construct(array $previous) {
+        foreach ($previous['houses'] as $h) if ($h['ogrn']!=='') $this->names[$h['ogrn']]=$h['uk'];
+    }
+    public static function release(): array {
+        $c=curl_init(self::EXPORT);
+        curl_setopt_array($c,[CURLOPT_NOBODY=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>15,CURLOPT_TIMEOUT=>45]);
+        curl_exec($c);
+        $url=curl_getinfo($c,CURLINFO_REDIRECT_URL);
+        if (!is_string($url) || !preg_match('~^https://dom\.gosuslugi\.ru/ozhf/[^/?#]+_(\d{2}-\d{2}-\d{4})\.tar\.gz$~D',$url,$m))
+            throw new RuntimeException('GIS export unavailable');
+        $zone=new DateTimeZone('Asia/Krasnoyarsk');
+        $date=DateTimeImmutable::createFromFormat('!d-m-Y',$m[1],$zone);
+        if (!$date || $date->format('d-m-Y')!==$m[1] || $date>new DateTimeImmutable('today',$zone))
+            throw new RuntimeException('Invalid GIS export date');
+        return [$date->format('Y-m-d'),$url];
+    }
+    public static function update(array $previous, array $links): array {
+        [$date,$url]=self::release();
+        if ($date===$previous['date']) return $previous;
+        if ($date<$previous['date']) throw new RuntimeException('Outdated GIS export');
+        $reader=new self($previous);
+        $inflate=inflate_init(ZLIB_ENCODING_GZIP);
+        $c=curl_init($url);
+        curl_setopt_array($c,[CURLOPT_CONNECTTIMEOUT=>15,CURLOPT_TIMEOUT=>2400,CURLOPT_FAILONERROR=>true,
+            CURLOPT_BUFFERSIZE=>16384,CURLOPT_WRITEFUNCTION=>static function($curl,string $chunk) use ($reader,$inflate): int {
+                $block=inflate_add($inflate,$chunk,ZLIB_SYNC_FLUSH);
+                if ($block===false) throw new RuntimeException('GIS gzip error');
+                return $reader->feed($block) ? 0 : strlen($chunk);
+            }]);
+        // A short write is intentional after the first header of the following region.
+        curl_exec($c);
+        if (!$reader->finished || curl_getinfo($c,CURLINFO_HTTP_CODE)!==200)
+            throw new RuntimeException('Incomplete GIS archive');
+        return $reader->result($date,$previous,$links);
+    }
+    public function feed(string $block): bool {
+        $n=strlen($block);
+        for ($i=0;$i<$n;) {
+            if ($this->left) {
+                $take=min($this->left,$n-$i);
+                if ($this->target) {
+                    $lines=explode("\n",$this->line.substr($block,$i,$take));
+                    $this->line=array_pop($lines);
+                    if (strlen($this->line)>65536) throw new RuntimeException('Bad GIS line');
+                    foreach ($lines as $line) $this->row(rtrim($line,"\r"));
+                }
+                $this->left-=$take;
+                $i+=$take;
+                if (!$this->left && $this->target) {
+                    if ($this->line!=='') $this->row(rtrim($this->line,"\r"));
+                    if (!$this->schema) throw new RuntimeException('Missing GIS header');
+                    $this->line='';
+                }
+                continue;
+            }
+            if ($this->padding) {
+                $take=min($this->padding,$n-$i);
+                $this->padding-=$take;
+                $i+=$take;
+                continue;
+            }
+            $take=min(512-strlen($this->header),$n-$i);
+            $this->header.=substr($block,$i,$take);
+            $i+=$take;
+            if (strlen($this->header)<512) continue;
+            $h=$this->header;
+            $this->header='';
+            if (substr($h,257,5)!=='ustar' || octdec(trim(substr($h,148,8)))!==array_sum(unpack('C*',substr_replace($h,'        ',148,8))))
+                throw new RuntimeException('Invalid GIS tar header');
+            $this->left=octdec(trim(substr($h,124,12)));
+            $this->padding=(512-$this->left%512)%512;
+            $this->target=false;
+            if (in_array($h[156],['L','x','g'],true)) continue;
+            if ($h[156]!=="0" && $h[156]!=="\0") throw new RuntimeException('Unsupported GIS archive entry');
+            $name=rtrim(substr($h,0,100),"\0");
+            $this->target=str_contains($name,'Красноярский край') && str_ends_with($name,'.csv');
+            $this->schema=false;
+            if (!$this->target && $this->houses) return $this->finished=true;
+        }
+        return false;
+    }
+    private function row(string $line): void {
+        if (!$this->schema) {
+            $r=explode('|',$line);
+            if (count($r)!==23 || $r[8]!=='Тип дома' || $r[16]!=='Дата сноса объекта' ||
+                !str_starts_with($r[5],'ОГРН ') || !str_starts_with($r[7],'Наименование организации') ||
+                $r[20]!=='Глобальный уникальный идентификатор дома') throw new RuntimeException('GIS schema changed');
+            $this->schema=true;
+            return;
+        }
+        if (!str_contains($line,'г. Сосновоборск,')) return;
+        $r=str_getcsv($line,'|','"','');
+        if (count($r)!==23) throw new RuntimeException('Invalid GIS row');
+        if ($r[8]!=='Многоквартирный' || $r[16]!=='' || $r[21]!=='' || $r[22]!=='') return;
+        if (!preg_match('/Красноярский край, г\. Сосновоборск, (ул\.|пр-кт\.?) (.+?), д\. ([^,]+)$/u',str_replace(', корп. ',' корпус ',$r[0]),$m))
+            throw new RuntimeException('Unknown city address');
+        $street=($m[1]==='ул.'?'':'пр-т ').$m[2];
+        $num=$m[3]; $guid=strtolower($r[20]); $ogrn=trim($r[5]);
+        $key=JksMingkhSync::key($street,$num);
+        if (!preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D',$guid) ||
+            ($ogrn!=='' && !preg_match('/^\d{13}(?:\d{2})?$/D',$ogrn)) ||
+            isset($this->ids[$guid]) || isset($this->houses[$key])) throw new RuntimeException('Invalid or duplicate GIS identity');
+        $uk=$this->names[$ogrn] ?? trim(preg_replace('/\s+/u',' ',$r[7]));
+        if ($uk==='') $uk=match($r[4]) {
+            'Непосредственное управление'=>'Непосредственное управление',
+            'Не выбран'=>'Способ управления не выбран',
+            default=>'УК не указана'
+        };
+        $this->ids[$guid]=true;
+        $this->houses[$key]=compact('street','num','guid','ogrn','uk');
+    }
+    public function result(string $date,array $previous,array $links): array {
+        $matched=0;
+        foreach ($links['houses'] as $h) {
+            if (preg_match('/guid=([a-f0-9-]{36})/',$h['houseUrl'],$m) && isset($this->ids[$m[1]])) $matched++;
+        }
+        $old=array_column($previous['houses'],'guid');
+        $jks=count(array_filter($this->houses,static fn($h)=>$h['ogrn']==='1067760313180'));
+        if (!$this->finished || count($this->houses)<140 || count(array_diff($old,array_keys($this->ids)))>count($old)*.1 ||
+            $matched<count($links['houses'])*.95 || $jks<count($links['houses'])*.9) throw new RuntimeException('Incomplete city registry');
+        ksort($this->houses,SORT_NATURAL);
+        return ['date'=>$date,'houses'=>array_values($this->houses)];
     }
 }

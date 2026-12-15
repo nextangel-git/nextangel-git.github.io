@@ -19,6 +19,9 @@ scheduleCheck(!jksSyncDue('vk',['last_success'=>5000,'last_attempt'=>5000],8499)
 $yesterday=['last_success'=>jksScheduleTime('2026-12-14 08:18:00')];
 scheduleCheck(!jksSyncDue('gis',$yesterday,jksScheduleTime('2026-12-15 08:16:59')));
 scheduleCheck(jksSyncDue('gis',$yesterday,jksScheduleTime('2026-12-15 08:17:00')));
+$lastCity=['last_success'=>jksScheduleTime('2026-12-14 09:18:00')];
+scheduleCheck(!jksSyncDue('city',$lastCity,jksScheduleTime('2026-12-15 09:16:59')));
+scheduleCheck(jksSyncDue('city',$lastCity,jksScheduleTime('2026-12-15 09:17:00')));
 $summary="# Site\n\n## Manual notes\nKeep this.\n";
 for($i=0;$i<35;$i++) $summary=jksSyncSummary($summary,'vk',['src/data/vk_posts.json'=>'[]'],10,[]);
 scheduleCheck(strpos($summary,'Keep this.')!==false);
