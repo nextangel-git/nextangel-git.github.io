@@ -30,7 +30,7 @@ function tagFor(title) {
 
       <div class="house-search" id="house-search">
         <svg viewBox="0 0 24 24" class="icon"><path d="M15.5 14h-.8l-.3-.3a6.5 6.5 0 1 0-.7.7l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 4.5-4.5 4.5 4.5 0 0 1-4.5 4.5z"/></svg>
-        <input type="text" id="house-input" aria-label="Поиск дома" placeholder="Найдите свой дом: начните вводить улицу…" autocomplete="off" />
+        <input type="text" id="house-input" aria-label="Поиск дома" placeholder="Улица и номер дома" autocomplete="off" />
         <div class="house-search__results" id="house-results" hidden></div>
       </div>
 
@@ -53,7 +53,7 @@ function tagFor(title) {
         <a class="tile" href="/request">
           <span class="tile__icon tile__icon--red"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg></span>
           <span class="tile__name">Оставить заявку</span>
-          <span class="tile__desc">Диспетчерская — круглосуточно</span>
+          <span class="tile__desc">Обращение в управляющую компанию</span>
         </a>
       </div>
     </div>
@@ -64,7 +64,7 @@ function tagFor(title) {
     <div class="container">
       <div class="section__head">
         <h2>Дома на карте</h2>
-        <span class="section__note">нажмите на точку — откроется карточка дома</span>
+        <span class="section__note">Выберите дом ЖКС, чтобы открыть его карточку</span>
       </div>
       <div class="map-legend">
         {orgLegend.map((o) => (
@@ -295,7 +295,7 @@ function tagFor(title) {
     const resultsBox = document.getElementById('house-results');
     let activeIdx = -1;
 
-    const normalize = (s) => s.toLowerCase().replace(/ё/g, 'е').trim();
+    import { normalizeAddress as normalize } from '../lib/address.js';
 
     function render(list) {
       resultsBox.innerHTML = '';
@@ -333,17 +333,18 @@ function tagFor(title) {
 
     input.addEventListener('keydown', (e) => {
       const items = resultsBox.querySelectorAll('button');
+      if (e.key === 'Escape') resultsBox.hidden = true;
       if (resultsBox.hidden || !items.length) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        activeIdx = (activeIdx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        activeIdx = activeIdx < 0 && e.key === 'ArrowUp' ? items.length - 1 : (activeIdx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
         items.forEach((b, i) => b.classList.toggle('active', i === activeIdx));
         items[activeIdx].scrollIntoView({ block: 'nearest' });
       } else if (e.key === 'Enter' && activeIdx >= 0) {
         e.preventDefault();
         items[activeIdx].click();
-      } else if (e.key === 'Escape') {
-        resultsBox.hidden = true;
+      } else if (e.key === 'Enter' && items.length === 1) {
+        items[0].click();
       }
     });
 

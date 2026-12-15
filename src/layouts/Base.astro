@@ -62,7 +62,7 @@ const organization = {
         </a>
         <a href="tel:83913120062" class="topbar__item topbar__item--alarm">
           <svg viewBox="0 0 24 24" class="icon"><path d="M12 2 1 21h22L12 2zm0 6 7.5 13h-15L12 8zm-1 4v4h2v-4h-2zm0 5v2h2v-2h-2z"/></svg>
-          Аварийная 24/7: 8 (391-31) 2-00-62
+          <span>Аварийная 24/7</span> <span>8 (391-31) 2-00-62</span>
         </a>
         <a href="tel:+79135640062" class="topbar__item topbar__item--alarm" aria-label="Дополнительный телефон аварийной службы 8 (913) 564-0062">8 (913) 564-0062
         </a>
@@ -72,7 +72,7 @@ const organization = {
           <svg viewBox="0 0 30 30" class="icon"><path d="M15.7 3C9.2 3 4 8.2 4 14.7 4 21.2 9.2 26.4 15.7 26.4c6.5 0 11.7-5.2 11.7-11.7C27.4 8.2 22.2 3 15.7 3zm4.2 16h-1.4c-.5 0-.7-.4-1.6-1.4-1.2-1.3-1.8-1.4-2.1-1.4-.4 0-.5.1-.5.7v1.3c0 .3-.1.5-1 .5-1.5 0-3.1-.9-4.3-2.5-1.7-2.4-2.2-4.2-2.2-4.6 0-.2.1-.4.7-.4h1.4c.5 0 .7.2.9.8 1.1 3 2.8 5.7 3.6 5.7.3 0 .4-.1.4-.8v-2.9c-.1-1.5-.9-1.6-.9-2.1 0-.2.1-.4.4-.4h2.2c.4 0 .6.2.6.8v3.3c0 .7.3.8.5.8.4 0 .8-.1 1.6-1.1.5-.7.8-1.5 1.1-2.1.1-.3.4-.6.9-.6h1.4c.7 0 .8.3.7.8-.3.8-1.2 2-2.4 3.2-.4.4-.9.8-.3 1.6.4.4.9.8 1.3 1.3.8.8 1.5 1.5 1.6 2 .2.5-.1.8-.7.8z"/></svg>
           Мы в VK
         </a>
-        <button id="vi-toggle" class="topbar__item topbar__vi" type="button" aria-pressed="false">
+        <button aria-label="Версия для слабовидящих" id="vi-toggle" class="topbar__item topbar__vi" type="button" aria-pressed="false">
           <svg viewBox="0 0 24 24" class="icon"><path d="M12 5C5 5 1.7 10.1 1 12c.7 1.9 4 7 11 7s10.3-5.1 11-7c-.7-1.9-4-7-11-7zm0 11.5A4.5 4.5 0 1 1 16.5 12 4.5 4.5 0 0 1 12 16.5zm0-7A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5z"/></svg>
           Версия для слабовидящих
         </button>
@@ -106,8 +106,13 @@ const organization = {
         <a href="/disclosure">Раскрытие информации</a>
         <a href="/news">Новости</a>
         <a href="/#contacts">Контакты</a>
+        <a class="nav-extra" href="/request">Оставить заявку</a>
+        <a class="nav-extra" href="/useful">Полезное жителям</a>
+        <a class="nav-extra" href="/faq">Вопросы и ответы</a>
+        <a class="nav-extra" href="tel:83913121374">Приёмная · 8 (391-31) 2-13-74</a>
+        <a class="nav-extra" href="https://vk.ru/ooojks">Мы в VK</a>
       </nav>
-      <a class="btn btn--primary header__lk" href="https://vss.krasinform.ru/login/" target="_blank" rel="noopener">
+      <a class="btn btn--primary header__lk" aria-label="Личный кабинет" href="https://vss.krasinform.ru/login/" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" class="icon"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4 0-8 2-8 5v3h16v-3c0-3-4-5-8-5z"/></svg>
         <span class="header__lk-text">Личный кабинет</span>
       </a>
@@ -184,10 +189,21 @@ const organization = {
     const nav = document.getElementById('nav');
     const burger = document.getElementById('burger');
     const setMenu = (open) => {
+      if (open) nav.style.setProperty('--menu-offset', Math.max(0, burger.closest('header').getBoundingClientRect().top) + 'px');
       nav.classList.toggle('open', open);
       burger.setAttribute('aria-expanded', String(open));
     };
-    burger.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+    burger.addEventListener('click', () => {
+      const open = !nav.classList.contains('open');
+      setMenu(open);
+      if (open) nav.querySelector('a').focus({ preventScroll: true });
+    });
+    function closeOutside(event) {
+      if (!nav.contains(event.target) && !burger.contains(event.target)) setMenu(false);
+    }
+    document.addEventListener('click', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    matchMedia('(max-width: 1120px)').addEventListener('change', () => setMenu(false));
     nav.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); burger.focus(); }

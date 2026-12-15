@@ -106,6 +106,7 @@ import Base from '../layouts/Base.astro';
     import housesAll from '../data/houses.json';
     import { mountSmartCaptcha } from '../lib/smartcaptcha.js';
     import { mountRequestPhotos } from '../lib/request-photos.js';
+    import { normalizeAddress as norm } from '../lib/address.js';
     function initRequestForm() {
     if (location.hostname.endsWith('.github.io')) {
       document.getElementById('request-unavailable').innerHTML = 'Отправить заявку можно на основном сайте: <a href="https://jks.ooo/request">Открыть форму jks.ooo</a>.';
@@ -114,13 +115,14 @@ import Base from '../layouts/Base.astro';
     const houses = housesAll.filter(h => !h.archived);
     const houseInput = document.getElementById('req-house');
     const houseResults = document.getElementById('req-house-results');
-    const norm = (s) => String(s ?? '').toLowerCase().replace(/ё/g, 'е').trim();
+
 
     const params = new URLSearchParams(location.search);
     if (params.get('street') && params.get('num')) {
       houseInput.value = `ул. ${params.get('street')}, ${params.get('num')}`;
     }
 
+    houseInput.addEventListener('keydown', e => { if (e.key === 'Escape') houseResults.hidden = true; });
     houseInput.addEventListener('input', () => {
       const q = norm(houseInput.value);
       if (q.length < 2) { houseResults.hidden = true; return; }

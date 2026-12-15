@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { mountSmartCaptcha } from '../src/lib/smartcaptcha.js';
 import { mockSmartCaptcha } from './helpers/smartcaptcha.mjs';
+import { normalizeAddress } from '../src/lib/address.js';
 import { mountRequestPhotos } from '../src/lib/request-photos.js';
 
 // Exercise the actual form and event handlers in memory. No browser or network is used.
@@ -17,6 +18,7 @@ async function setup(t, fetchImpl, url = 'https://example.test/request') {
   const dom = new JSDOM(markup, { url, runScripts: 'outside-only' });
   t.after(() => dom.window.close());
   const w = dom.window;
+  w.norm = normalizeAddress;
   w.housesAll = [{ street: 'Тестовая', num: '1' }];
   const captcha = mockSmartCaptcha(w);
   w.mountSmartCaptcha = mountSmartCaptcha;

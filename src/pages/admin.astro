@@ -305,7 +305,7 @@ import Base from '../layouts/Base.astro';
           rows += `<tr class="cat"><td colspan="2">${esc(cat.cat)}</td></tr>`;
           (cat.items || []).forEach((item, ii) => {
             const disp = item.name + (item.price ? ` — ${item.price} ₽` : '');
-            rows += `<tr><td>${esc(disp)}</td><td style="white-space:nowrap;width:1%;text-align:right">${cfg.readonly ? '' : btn(`#/c/${name}/edit/${ci}.${ii}`, 'Изменить') + ' ' + btn(`#/c/${name}/del/${ci}.${ii}`, '✕', 1)}</td></tr>`;
+            rows += `<tr><td>${esc(disp)}</td><td style="white-space:nowrap;width:1%;text-align:right">${cfg.readonly ? '' : btn(`#/c/${name}/edit/${ci}.${ii}`, 'Изменить') + ' ' + btn(`#/c/${name}/del/${ci}.${ii}`, 'Удалить', 1)}</td></tr>`;
           });
         });
       } else if (name === 'houses') {
@@ -318,12 +318,12 @@ import Base from '../layouts/Base.astro';
         const list = cfg.dict ? (name === 'useful' ? usefulEntries(data) : Object.entries(data)) : data.map((x, i) => [i, x]);
         list.forEach(([idx, x]) => {
           const disp = cfg.display ? cfg.display(x) : (x.title || x.name || JSON.stringify(x).slice(0, 60));
-          rows += `<tr><td>${esc(disp)}</td><td style="white-space:nowrap;width:1%;text-align:right">${cfg.readonly ? '' : btn(`#/c/${name}/edit/${idx}`, 'Изменить') + ' ' + btn(`#/c/${name}/del/${idx}`, '✕', 1)}</td></tr>`;
+          rows += `<tr><td>${esc(disp)}</td><td style="white-space:nowrap;width:1%;text-align:right">${cfg.readonly ? '' : btn(`#/c/${name}/edit/${idx}`, 'Изменить') + ' ' + btn(`#/c/${name}/del/${idx}`, 'Удалить', 1)}</td></tr>`;
         });
       }
       shell(cfg.label, `
         <div class="toolbar">
-          <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg><input id="q" placeholder="Поиск по списку…"></div>
+          <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg><input id="q" aria-label="Поиск по списку" placeholder="Поиск по списку…"></div>
           ${cfg.readonly ? '' : `<a class="btn" href="#/c/${name}/edit/new">+ Добавить ${esc(cfg.singular || 'запись')}</a>`}
         </div>
         <div class="tblwrap"><table id="tbl"><tbody>${rows || '<tr><td style="padding:16px">пусто</td></tr>'}</tbody></table></div>`, name);
@@ -394,7 +394,7 @@ import Base from '../layouts/Base.astro';
           ${keyField}${catField}
           ${fields.map(f => `<label>${esc(f.label)}${f.required ? ' <span style="color:#dc2626">*</span>' : ''}${f.placeholder ? `<span class="hint">напр. ${esc(f.placeholder)}</span>` : ''}</label>${fieldHtml(f, rec ? rec[f.key] : undefined, extra)}`).join('')}
           <div class="row" style="margin-top:22px"><button class="btn" type="submit">Сохранить</button><a class="btn ghost" href="#/c/${name}">Отмена</a></div>
-          <p id="form-msg" style="margin-top:10px"></p>
+          <p role="status" id="form-msg" style="margin-top:10px"></p>
         </form></div>`, name);
 
       const syncEditors = mountRichEditors(document.getElementById('adm-form'));
@@ -791,5 +791,18 @@ import Base from '../layouts/Base.astro';
     .authcard .btn:disabled,.adm-fixed .btn:disabled{opacity:.65;cursor:wait}
     @media(max-width:480px){.adm-fixed .main{padding:12px;overflow-wrap:anywhere}.adm-fixed .userchip{display:none}.authcard{padding:20px}.authpage{align-items:flex-start}.adm-fixed .row{align-items:stretch}.adm-fixed .btn.sm{padding:6px}.adm-fixed .brand{padding:10px 4px}}
     @media(max-width:900px){.adm-fixed .side{width:66px}.adm-fixed .brand b,.adm-fixed .brand span,.adm-fixed .snav .cap,.adm-fixed .snav a .n,.adm-fixed .snav a span.t{display:none}.adm-fixed .snav a{justify-content:center;padding:11px}.adm-fixed .main{padding:18px}}
+    @media(max-width:600px){
+      .adm-fixed .main{padding:12px}
+      .adm-fixed .card{padding:12px}
+      .adm-fixed .toolbar .search{min-width:0;flex-basis:100%}
+      .adm-fixed #tbl,.adm-fixed #tbl tbody,.adm-fixed #tbl tr,.adm-fixed #tbl td{display:block;width:100%!important;min-width:0}
+      .adm-fixed #tbl tr{border-bottom:1px solid #d5deeb;padding:12px}
+      .adm-fixed #tbl td{padding:0;border:0;overflow-wrap:anywhere;white-space:normal!important;text-align:left!important}
+      .adm-fixed #tbl td+td:not(:empty){display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+      .adm-fixed #tbl .btn.sm{padding:9px 12px;min-height:44px}
+      .adm-fixed .side{height:100dvh}
+      .adm-fixed .rich-toolbar{padding:6px}
+      .adm-fixed .rich-toolbar button{min-width:40px;min-height:40px}
+    }
   </style>
 </Base>

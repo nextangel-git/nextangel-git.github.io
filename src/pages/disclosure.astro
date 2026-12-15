@@ -1,8 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
+import { russianPlural } from '../lib/public-safety.js';
 import { getHouses } from '../lib/content.js';
 import gis from '../data/gis-links.json';
 const houses = (await getHouses()).map(h => ({ ...h, gis: gis.houses.find(g => g.street === h.street && g.num === h.num) }));
+function streetCount(street) {
+  const count = houses.filter(h => h.street === street).length;
+  return [count, russianPlural(count, ['адрес', 'адреса', 'адресов'])].join(' ');
+}
 const streets = [...new Set(houses.map(h => h.street))].sort((a, b) => a.localeCompare(b, 'ru', { numeric: true }));
 ---
 <Base title="Раскрытие информации — УК «Жилкомсервис»" description="Официальные сведения УК «Жилкомсервис» в ГИС ЖКХ: лицензия, договоры управления, отчёты и информация по вашему дому.">
@@ -34,7 +39,7 @@ const streets = [...new Set(houses.map(h => h.street))].sort((a, b) => a.localeC
       <div id="gis-house-list">
         {streets.map(street => (
           <details class="gis-street" data-street={street}>
-            <summary>{street} <span>{houses.filter(h => h.street === street).length} адресов</span></summary>
+            <summary>{street} <span>{streetCount(street)}</span></summary>
             <ul>{houses.filter(h => h.street === street).sort((a, b) => String(a.num).localeCompare(String(b.num), 'ru', { numeric: true })).map(h => (
               <li class="gis-house" data-street={h.street} data-num={h.num}>
                 <strong>{h.street}, {h.num}</strong>
