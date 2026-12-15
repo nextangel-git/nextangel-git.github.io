@@ -21,6 +21,11 @@ function jksSyncDue(string $kind, array $state, int $now): bool {
     if ($kind === 'vk') return $now - $last >= 3500;
     if (!$last) return true;
     $local = (new DateTimeImmutable('@' . $now))->setTimezone(new DateTimeZone('Asia/Krasnoyarsk'));
+    if ($kind==='gis') {
+        $daily=$local->setTime(8,17);
+        if ($local<$daily) $daily=$daily->modify('-1 day');
+        return $last<$daily->getTimestamp();
+    }
     $slot = $local->setDate((int)$local->format('Y'), (int)$local->format('m'), 5)->setTime(10, 17)->getTimestamp();
     return $now >= $slot && $last < $slot;
 }
@@ -88,10 +93,10 @@ function jksSyncSummary(string $summary, string $kind, array $changes, int $coun
         foreach (explode("\n", $match[1]) as $line) if (strpos($line, '- ') === 0) $lines[] = $line;
     }
     $time = (new DateTimeImmutable('now', new DateTimeZone('Asia/Krasnoyarsk')))->format('d.m.Y H:i');
-    $label = $kind === 'vk' ? 'VK' : 'mingkh';
+    $label = $kind === 'vk' ? 'VK' : 'ГИС ЖКХ и МинЖКХ';
     $line = '- ' . $time . ' (Красноярск): cron NIC.RU, ' . $label . '; получено записей: ' . $count . '; обновлены ' . implode(', ', array_keys($changes)) . '. Сборку и доставку выполняет GitHub Actions.';
     if (!empty($report['membership'])) $line .= ' Перечень УК: '.$report['membership']['active'].' домов; добавлено '.$report['membership']['added'].', архивировано '.$report['membership']['removed'].'.';
-    if (!empty($report['ownershipRisks'])) $line .= ' Расхождения перечня УК и отдельных карточек МинЖКХ: ' . count($report['ownershipRisks']) . '; состав взят из полного перечня УК.';
+    if (!empty($report['ownershipRisks'])) $line .= ' Расхождения перечня УК и отдельных карточек МинЖКХ: ' . count($report['ownershipRisks']) . '; состав взят из ГИС ЖКХ.';
     array_unshift($lines, $line);
     $block = $start . "\n## Журнал автоматического обновления\n\n" . implode("\n", array_slice($lines, 0, 30)) . "\n" . $end;
     return preg_match($pattern, $summary) ? preg_replace_callback($pattern, static function () use ($block) { return $block; }, $summary) : rtrim($summary) . "\n\n" . $block . "\n";
@@ -125,8 +130,9 @@ function jksSyncRun(string $directory, array $arguments): int {
             $state = is_file($statePath) ? json_decode(file_get_contents($statePath), true, 32, JSON_THROW_ON_ERROR) : [];
             if (!is_array($state)) throw new RuntimeException('Invalid previous sync state');
             if (($state['status'] ?? '')==='interrupted' && time()-(int)($state['last_attempt'] ?? 0)<3500 && !in_array('--force',$arguments,true)) { echo $kind.": interrupted; waiting for hourly retry\n"; continue; }
-            $modeChanged = (isset($state['dry_run']) && $state['dry_run'] !== $dry) || ($kind==='mingkh' && ($state['data_version'] ?? 0)!==2);
-            if (!$modeChanged && !in_array('--force', $arguments, true) && !jksSyncDue($kind, $state, time())) { echo $kind . ": not due\n"; continue; }
+            $techDue=$kind==='mingkh' && jksSyncDue('mingkh', ['last_success'=>$state['last_tech'] ?? $state['last_success'] ?? 0], time());
+            $modeChanged = (isset($state['dry_run']) && $state['dry_run'] !== $dry) || ($kind==='mingkh' && ($state['data_version'] ?? 0)!==3);
+            if (!$modeChanged && !in_array('--force', $arguments, true) && !$techDue && !jksSyncDue($kind==='mingkh' ? 'gis' : $kind, $state, time())) { echo $kind . ": not due\n"; continue; }
             $state['last_attempt'] = time(); $state['status'] = 'running'; $state['dry_run'] = $dry;
             $started=microtime(true);
             $state=array_merge($state,jksSyncRuntime($kind,'initializing',$started));
@@ -134,19 +140,25 @@ function jksSyncRun(string $directory, array $arguments): int {
             $stage('initializing');
             try {
                 $github = new JksSyncGithub();
-                $paths = $kind === 'vk' ? ['src/data/vk_posts.json', 'SUMMARY.md'] : ['src/data/houses_geo.json', 'src/data/competitors.json', 'src/data/houses.json', 'src/data/mingkh_sync.json', 'SUMMARY.md'];
+                $paths = $kind === 'vk' ? ['src/data/vk_posts.json', 'SUMMARY.md'] : ['src/data/houses_geo.json', 'src/data/competitors.json', 'src/data/houses.json', 'src/data/mingkh_sync.json', 'src/data/gis-links.json', 'SUMMARY.md'];
                 $stage('github_snapshot');
                 $snapshot = $github->snapshot($paths);
                 $http = new JksSyncHttp();
                 $source = $kind === 'vk' ? new JksVkSync([$http, 'fetch']) : new JksMingkhSync([$http, 'fetch']);
                 $stage('collect');
-                $portfolio=$kind==='mingkh' ? $source->collectPortfolio() : null;
-                $records = $source->collect();
-                $stage('rebuild');
-                if ($kind === 'vk') $candidate = ['vk_posts.json' => $records];
+                if ($kind === 'vk') {
+                    $records=$source->collect();
+                    $candidate=['vk_posts.json'=>$records];
+                }
                 else {
                     $read = static function ($name) use ($snapshot) { return json_decode($snapshot['files']['src/data/' . $name]['content'], true, 64, JSON_THROW_ON_ERROR); };
-                    $candidate = $source->rebuild($records, $read('houses_geo.json'), $read('competitors.json'), $read('houses.json'), $portfolio);
+                    $houses=$read('houses.json');
+                    $stage('gis_current_period');
+                    $registry=JksMingkhSync::registry([JksMingkhSync::class,'gisPage'],count(array_filter($houses,static fn($h)=>empty($h['archived']))));
+                    $stage('rebuild');
+                    [$candidate,$records]=$source->syncRegistry($registry,$houses,$read('houses_geo.json'),$read('competitors.json'),
+                        $read('gis-links.json'),$read('mingkh_sync.json'),$techDue || in_array('--force',$arguments,true));
+                    if (!isset($state['last_tech'])) $state['last_tech']=$state['last_success'] ?? 0;
                 }
                 $changes = [];
                 $stage('compare');
@@ -156,7 +168,8 @@ function jksSyncRun(string $directory, array $arguments): int {
                     if (jksSyncCanonical($previous) !== jksSyncCanonical($data)) $changes[$path] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
                 }
                 $report = method_exists($source, 'getReport') ? $source->getReport() : [];
-                $state['records'] = count($records); $state['changed_files'] = array_keys($changes); $state['report'] = $report;
+                $count=$kind==='vk' ? count($records) : count($registry);
+                $state['records'] = $count; $state['changed_files'] = array_keys($changes); $state['report'] = $report;
                 if ($changes) {
                     if ($dry) {
                         $stage('preview_write');
@@ -164,15 +177,18 @@ function jksSyncRun(string $directory, array $arguments): int {
                         $state['status'] = 'preview_ready';
                     } else {
                         $stage('github_commit');
-                        $changes['SUMMARY.md'] = jksSyncSummary($snapshot['files']['SUMMARY.md']['content'], $kind, $changes, count($records), $report);
-                        $result = $github->commit($snapshot, $changes, 'sync: ' . ($kind === 'vk' ? 'посты VK' : 'реестр mingkh') . ' (cron NIC.RU)');
+                        $changes['SUMMARY.md'] = jksSyncSummary($snapshot['files']['SUMMARY.md']['content'], $kind, $changes, $count, $report);
+                        $result = $github->commit($snapshot, $changes, 'sync: ' . ($kind === 'vk' ? 'посты VK' : 'реестр ГИС ЖКХ и данные МинЖКХ') . ' (cron NIC.RU)');
                         $state['commit'] = $result['commit']; $state['status'] = 'committed';
                     }
                 } else $state['status'] = 'unchanged';
                 $state[$dry ? 'last_preview' : 'last_success'] = time(); $state['error'] = null;
-                if ($kind==='mingkh') $state['data_version']=2;
-                if (!$dry) { $stage('snapshot_write'); jksSyncWrite($directory . '/' . $kind . '-snapshot.json', $records); }
-                echo $kind . ': ' . $state['status'] . '; records=' . count($records) . '; changed=' . count($changes) . "\n";
+                if ($kind==='mingkh' && !$dry) {
+                    $state['data_version']=3;
+                    if ($records) $state['last_tech']=time();
+                }
+                if (!$dry && $records) { $stage('snapshot_write'); jksSyncWrite($directory . '/' . $kind . '-snapshot.json', $records); }
+                echo $kind . ': ' . $state['status'] . '; records=' . $count . '; changed=' . count($changes) . "\n";
             } catch (Throwable $error) {
                 $exit = 1; $state['status'] = 'failed'; $state['error'] = get_class($error) . ': ' . $error->getMessage();
                 // Transport exceptions contain fixed diagnostics, never credentials or response bodies.

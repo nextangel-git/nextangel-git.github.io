@@ -73,7 +73,7 @@ function tagFor(title) {
           </span>
         ))}
       </div>
-      <p class="map-note">Дома и координаты — по <a href={mingkhSync.companyUrl + 'houses/'} target="_blank" rel="noopener">данным МинЖКХ ↗</a>, обновлено <time datetime={mingkhSync.checkedAt}>{new Date(mingkhSync.checkedAt + 'T12:00:00Z').toLocaleDateString('ru-RU', { timeZone: 'Asia/Krasnoyarsk' })}</time>. Справочник может отставать от изменений; официальные сведения — в <a href="/disclosure">ГИС ЖКХ</a>.</p>
+      <p class="map-note">Дома ЖКС — по <a href="/disclosure">ГИС ЖКХ</a>. Характеристики и координаты — по <a href={mingkhSync.companyUrl} target="_blank" rel="noopener">данным МинЖКХ ↗</a>, обновлено <time datetime={mingkhSync.checkedAt}>{new Date(mingkhSync.checkedAt + 'T12:00:00Z').toLocaleDateString('ru-RU', { timeZone: 'Asia/Krasnoyarsk' })}</time>. Сведения о других УК справочные.</p>
       <div id="map" class="map" role="application" aria-label="Карта домов в управлении"></div>
     </div>
   </section>

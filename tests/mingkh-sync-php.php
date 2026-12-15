@@ -112,4 +112,21 @@ mkCheck(count($parsed)===1 && $parsed[0]['flats']===60,'Full company list parsed
 mkReject(static function()use($company,$list){JksMingkhSync::parsePortfolio(str_replace('<dd>1','<dd>2',$company),$list);},'Incomplete company listing aborts');
 mkReject(static function()use($company,$list){JksMingkhSync::parsePortfolio(str_replace('7703617600','7703617601',$company),$list);},'Wrong company identity aborts');
 mkReject(static function()use($company,$list){JksMingkhSync::parsePortfolio($company,str_replace('<td>1234.5</td>','<td></td>',$list));},'Missing area aborts instead of zero total');
+$row=['orgRootGuid'=>JksMingkhSync::GIS_ORG,'houseType'=>['code'=>'1'],'managedDateStart'=>'01.02.2020',
+ 'houseHMGuid'=>'11111111-2222-3333-4444-555555555555',
+ 'fiasHouseAddress'=>['formattedAddress'=>'662500, Красноярский край, г. Сосновоборск, ул. Ленина, д. 2',
+ 'houseNumber'=>'2','house'=>['code'=>'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee']]];
+$gis=JksMingkhSync::registry(fn($page)=>[$row],1);
+mkReject(fn()=>JksMingkhSync::registry(fn($page)=>[$row,$row],1),'Duplicate GIS rows');
+mkReject(fn()=>JksMingkhSync::registry(fn($page)=>[],1),'Empty GIS result');
+mkReject(fn()=>JksMingkhSync::registry(fn($page)=>[['orgRootGuid'=>'wrong']+$row],1),'Wrong GIS organization');
+mkReject(fn()=>JksMingkhSync::registry(fn($page)=>[['managedDateEnd'=>'01.03.2020']+$row],1),'Expired GIS contract');
+[$fixture]=source();
+[$out]=$fixture->syncRegistry($gis,$houses,$geo,$competitors,['houses'=>[]],[],true);
+$current=array_values(array_filter($out['houses.json'],fn($h)=>empty($h['archived'])));
+mkCheck(count($current)===1 && $current[0]['num']==='2','GIS overrides stale Mingkh membership');
+$point=array_values(array_filter($out['houses_geo.json'],fn($h)=>empty($h['archived'])))[0];
+mkCheck($point['ukSince']==='01.02.2020' && $point['area']===1234.5 && $point['lat']===56.2,'GIS date, Mingkh attributes and cached coordinates');
+[$again,$records]=$fixture->syncRegistry($gis,$out['houses.json'],$out['houses_geo.json'],$out['competitors.json'],$out['gis-links.json'],$out['mingkh_sync.json'],false);
+mkCheck(!$records && $again['houses.json']===$out['houses.json'],'Daily GIS check independent of technical refresh');
 echo json_encode(['passed'=>$passed,'network_used'=>false]) . "\n";

@@ -184,9 +184,6 @@ final class JksMingkhSync {
         if (count(array_filter([$record['year'],$record['floors'],$record['flats'],$record['area'],$record['uk']],static function($v){return $v!==null;}))<3) throw new RuntimeException('House core fields incomplete');
         return $record;
     }
-    public function collectPortfolio(): array {
-        return self::parsePortfolio($this->page(self::COMPANY),$this->page(self::COMPANY.'houses/'));
-    }
     public static function parsePortfolio(string $companyHtml, string $listHtml): array {
         [, $company, $text]=self::document($companyHtml);
         if (strpos($text,'7703617600')===false || strpos($text,'1067760313180')===false || strpos($text,'Сосновоборск')===false) throw new RuntimeException('Company identity missing');
@@ -251,6 +248,122 @@ final class JksMingkhSync {
         if ($missingUk>max(3,(int)floor(count($records)*0.05))) throw new RuntimeException('Management data completeness collapsed');
         return $records;
     }
+    const GIS_ORG = '6b6af071-029f-4c0f-9ad0-067997fb129c';
+    const GIS_URL = 'https://dom.gosuslugi.ru/licenses/api/rest/services/public/house/search-by-org';
+
+    // Public license register. Never share cookies, headers or credentials with other collectors.
+    public static function gisPage(int $page): array {
+        $body=json_encode(['organizationRootGuid'=>self::GIS_ORG,'archived'=>false,
+            'managementPeriod'=>'CURRENT_PERIOD','pageIndex'=>$page,'elementsPerPage'=>100,
+            'period'=>['from'=>null,'to'=>null]],JSON_THROW_ON_ERROR);
+        for ($attempt=0;$attempt<3;$attempt++) {
+            if ($attempt) sleep(65);
+            $curl=curl_init(self::GIS_URL);
+            curl_setopt_array($curl,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>$body,
+                CURLOPT_HTTPHEADER=>['Content-Type: application/json','Accept: application/json','Origin: https://dom.gosuslugi.ru'],
+                CURLOPT_REFERER=>'https://dom.gosuslugi.ru/',CURLOPT_RETURNTRANSFER=>true,
+                CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>35,CURLOPT_ENCODING=>'',
+                CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_FOLLOWLOCATION=>false]);
+            $raw=curl_exec($curl);
+            $status=curl_getinfo($curl,CURLINFO_HTTP_CODE);
+            unset($curl);
+            if ($status===429 || $status>=500 || $raw===false) continue;
+            if ($status!==200 || strlen($raw)>2097152 || !str_starts_with(ltrim($raw),'[')) throw new RuntimeException('GIS invalid response '.$status);
+            return json_decode($raw,true,64,JSON_THROW_ON_ERROR);
+        }
+        throw new RuntimeException('GIS unavailable, HTTP '.$status);
+    }
+
+    public static function registry(callable $fetch, int $previousCount): array {
+        $result=[]; $seen=[];
+        $today=(new DateTimeImmutable('now',new DateTimeZone('Asia/Krasnoyarsk')))->format('Y-m-d');
+        for ($page=1;$page<=6;$page++) {
+            $rows=$fetch($page);
+            if (!array_is_list($rows) || count($rows)>100) throw new RuntimeException('GIS invalid page');
+            foreach ($rows as $row) {
+                $a=$row['fiasHouseAddress'] ?? [];
+                $id=$row['houseHMGuid'] ?? ''; $code=$a['house']['code'] ?? '';
+                $start=self::date($row['managedDateStart'] ?? null);
+                if (($row['orgRootGuid'] ?? '')!==self::GIS_ORG || ($row['houseType']['code'] ?? '')!=='1'
+                    || !preg_match('/, г\. Сосновоборск, (ул\. .+|пр-кт\. .+), д\. ([^,]+)$/u',$a['formattedAddress'] ?? '',$m)
+                    || $m[2]!==($a['houseNumber'] ?? null) || !$start || DateTimeImmutable::createFromFormat('!d.m.Y',$start)->format('Y-m-d')>$today)
+                    throw new RuntimeException('GIS invalid address or contract');
+                foreach (['managedDateEnd','terminationDate'] as $field) if (!empty($row[$field])) {
+                    $end=DateTimeImmutable::createFromFormat('!d.m.Y',$row[$field]);
+                    if (!$end || $end->format('d.m.Y')!==$row[$field] || $end->format('Y-m-d')<$today) throw new RuntimeException('GIS inconsistent current period');
+                }
+                foreach ([$id,$code] as $guid) {
+                    if (!preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D',$guid) || isset($seen[$guid])) throw new RuntimeException('GIS duplicate or invalid GUID');
+                    $seen[$guid]=true;
+                }
+                [$street,$num]=self::address(str_replace('пр-кт. ','пр-кт ',$m[1]).', '.$m[2]);
+                $key=self::key($street,$num);
+                if (isset($result[$key])) throw new RuntimeException('GIS duplicate address');
+                $result[$key]=['street'=>$street,'num'=>$num,'ukSince'=>$start,
+                    'managementUrl'=>'https://dom.gosuslugi.ru/#!/mkd?fiasHouseCode='.$code.'&houseGuid='.$id.'&orgRootGuid='.self::GIS_ORG,
+                    'houseUrl'=>'https://dom.gosuslugi.ru/#!/house-view?guid='.$id.'&typeCode=1'];
+            }
+            if (count($rows)<100) break;
+        }
+        // An empty final page must not turn a truncated response into removals.
+        if (!$rows && count($result)<$previousCount) throw new RuntimeException('GIS ambiguous empty last page');
+        if ($page>6 || !$result || count($result)<$previousCount*0.9) throw new RuntimeException('GIS incomplete registry');
+        ksort($result,SORT_NATURAL);
+        return $result;
+    }
+
+    public function syncRegistry(array $registry,array $houses,array $geo,array $others,array $links,array $meta,bool $refresh): array {
+        $old=[]; $points=[]; $outside=[];
+        foreach ($houses as $h) $old[self::key($h['street'],$h['num'])]=$h;
+        foreach ($geo as $h) $points[self::key($h['street'],$h['num'])]=$h;
+        foreach ($others as $h) $outside[self::key($h['street'],$h['num'])]=$h;
+        $active=array_filter($old,static fn($h)=>empty($h['archived']));
+        if (count(array_diff_key($active,$registry))>max(5,count($active)*0.1)) throw new RuntimeException('GIS large removal requires review');
+        $cards=[]; $records=[];
+        foreach ($registry as $key=>$g) {
+            $card=['street'=>$old[$key]['street'] ?? $g['street'],'num'=>$old[$key]['num'] ?? $g['num'],
+                'managementUrl'=>$g['managementUrl'],'houseUrl'=>$g['houseUrl']];
+            $cards[]=$card;
+            $old[$key]=array_merge($old[$key] ?? [],['street'=>$card['street'],'num'=>$card['num'],'src'=>'ГИС ЖКХ']);
+            unset($old[$key]['archived'],$old[$key]['archiveReason']);
+            if (!isset($points[$key]) || !empty($points[$key]['archived'])) $refresh=true;
+            else {
+                $points[$key]['ukSince']=$g['ukSince'];
+                $points[$key]['src']='МинЖКХ: карточка дома';
+            }
+            unset($outside[$key]);
+        }
+        foreach (array_diff_key($active,$registry) as $key=>$h) {
+            $point=$points[$key];
+            $outside[$key]=['street'=>$h['street'],'num'=>$h['num'],'lat'=>$point['lat'],'lon'=>$point['lon'],'uk'=>'УК уточняется','ukSince'=>null];
+            foreach (['archived'=>true,'archiveReason'=>'Завершён период управления в ГИС ЖКХ'] as $field=>$value) {
+                $old[$key][$field]=$points[$key][$field]=$value;
+            }
+        }
+        $this->report['membership']=['active'=>count($registry),'added'=>count(array_diff_key($registry,$active)),'removed'=>count(array_diff_key($active,$registry))];
+        if ($refresh) {
+            $records=$this->collect();
+            $portfolio=[];
+            foreach ($records as $record) {
+                [$street,$num]=self::address($record['addr']);
+                $key=self::key($street,$num);
+                if (!isset($registry[$key])) continue;
+                $portfolio[]=['street'=>$street,'num'=>$num,'sourceId'=>$record['sourceId'],'ukSince'=>$registry[$key]['ukSince'],
+                    'area'=>$record['area'] ?? $points[$key]['area'] ?? null,'flats'=>$record['flats'] ?? $points[$key]['flats'] ?? null];
+            }
+            if (count($portfolio)!==count($registry)) throw new RuntimeException('Missing technical data for a GIS house');
+            $membership=$this->report['membership'];
+            $out=$this->rebuild($records,$geo,$others,$houses,$portfolio);
+            $this->report['membership']=$membership;
+        } else {
+            $meta['sourceHouseCount']=count($registry);
+            $out=['houses.json'=>array_values($old),'houses_geo.json'=>array_values($points),'competitors.json'=>array_values($outside),'mingkh_sync.json'=>$meta];
+        }
+        if ($cards!==$links['houses']) $links['checkedAt']=(new DateTimeImmutable('now',new DateTimeZone('Asia/Krasnoyarsk')))->format('Y-m-d');
+        $links['houses']=$cards;
+        $out['gis-links.json']=$links;
+        return [$out,$records];
+    }
     public function rebuild(array $records, array $housesGeo, array $competitors, array $houses, array $portfolio): array {
         $this->report=['warnings'=>[], 'ownershipRisks'=>[]];
         if (count($records)<100 || count($records)>500 || !$housesGeo || !$houses) throw new RuntimeException('Dataset size invalid');
@@ -298,15 +411,15 @@ final class JksMingkhSync {
             if (isset($own[$key])) {
                 $member=$membership[$key] ?? ['street'=>$street,'num'=>$num];
                 unset($member['archived'],$member['archiveReason']);
-                $member['src']='МинЖКХ: перечень УК'; $resultHouses[]=$member;
+                $member['src']='ГИС ЖКХ'; $resultHouses[]=$member;
                 $house=$geo[$key] ?? ['street'=>$street,'num'=>$num];
                 unset($house['archived'],$house['archiveReason']);
-                $house['src']='МинЖКХ: перечень УК и карточка дома';
+                $house['src']='МинЖКХ: карточка дома';
                 foreach (array_merge(['year','floors','flats','area','entrances','ukSince'],self::EXTRA) as $field) {
                     if (isset($record[$field]) && $record[$field]!=='' && $record[$field]!==[]) $house[$field]=$record[$field];
                     elseif (isset($house[$field])) $this->report['warnings'][]=['type'=>'preserved_missing_field','street'=>$street,'num'=>$num,'field'=>$field];
                 }
-                // Membership and totals use the same company list; individual cards can lag behind it.
+                // Membership and dates are from GIS, technical totals from house cards.
                 foreach (['area','flats','ukSince'] as $field) $house[$field]=$own[$key][$field];
                 [$house['lat'],$house['lon']]=$coordinates;
                 if ($house['lat']===null || $house['lon']===null) throw new RuntimeException('Active house has no verified map coordinates');
@@ -320,6 +433,10 @@ final class JksMingkhSync {
                 $entry['ukSince']=$record['ukSince'] ?? ($entry['ukSince'] ?? null);
                 [$entry['lat'],$entry['lon']]=$coordinates;
                 if ($entry['lat']===null || $entry['lon']===null) $this->report['warnings'][]=['type'=>'coordinates_missing','street'=>$street,'num'=>$num];
+                if (isset($entry['gisUk'])) {
+                    $entry['uk']=$entry['gisUk'];
+                    $entry['ukSince']=$entry['gisSince'] ?? null;
+                }
                 if (self::ownUk($entry['uk'])) {
                     $this->report['ownershipRisks'][]=['street'=>$street,'num'=>$num,'sourceUk'=>$entry['uk'],'type'=>'card_absent_from_company_list'];
                     $entry['uk']='УК уточняется';
@@ -329,10 +446,10 @@ final class JksMingkhSync {
         }
         // Preserve removed houses and their custom fields in the archive; exclude them everywhere public.
         foreach ($membership as $key=>$h) if (!isset($own[$key])) {
-            $h['archived']=true; $h['archiveReason']='Отсутствует в полном перечне УК на МинЖКХ'; $resultHouses[]=$h;
+            $h['archived']=true; $h['archiveReason']='Завершён период управления в ГИС ЖКХ'; $resultHouses[]=$h;
         }
         foreach ($geo as $key=>$h) if (!isset($own[$key])) {
-            $h['archived']=true; $h['archiveReason']='Отсутствует в полном перечне УК на МинЖКХ'; $resultGeo[]=$h;
+            $h['archived']=true; $h['archiveReason']='Завершён период управления в ГИС ЖКХ'; $resultGeo[]=$h;
         }
         $sort=static function($a,$b){return strnatcmp(self::key($a['street'],$a['num']),self::key($b['street'],$b['num']));};
         usort($resultHouses,$sort); usort($resultGeo,$sort); usort($resultCompetitors,$sort);

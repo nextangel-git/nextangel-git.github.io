@@ -1,27 +1,11 @@
 {
-  "checkedAt": "2026-11-19",
+  "checkedAt": "2026-12-15",
   "organizationUrl": "https://dom.gosuslugi.ru/#!/organizationView/f7cfc50d-33f2-4cd8-b112-a60bcd9d59e7",
   "informationUrl": "https://dom.gosuslugi.ru/#!/org-info?index=0&orgRootGuid=6b6af071-029f-4c0f-9ad0-067997fb129c",
   "housesUrl": "https://dom.gosuslugi.ru/#!/org-info-mkd?orgRootGuid=6b6af071-029f-4c0f-9ad0-067997fb129c",
   "licenseeHousesUrl": "https://dom.gosuslugi.ru/#!/licensee-houses-info/f7cfc50d-33f2-4cd8-b112-a60bcd9d59e7",
   "mingkhUrl": "https://mingkh.ru/krasnoyarskiy-kray/sosnovoborsk/1067760313180/",
-  "cardsOnly": [
-    {
-      "street": "Ленинского Комсомола",
-      "num": "3",
-      "houseUrl": "https://dom.gosuslugi.ru/#!/house-view?guid=6f150d55-2aaa-496a-b6a7-2cec101d36c5&typeCode=1"
-    },
-    {
-      "street": "Юности",
-      "num": "5",
-      "houseUrl": "https://dom.gosuslugi.ru/#!/house-view?guid=3352d53c-f007-4b7d-b087-80bb983bf3f6&typeCode=1"
-    },
-    {
-      "street": "Юности",
-      "num": "49",
-      "houseUrl": "https://dom.gosuslugi.ru/#!/house-view?guid=5d44bf4e-3406-4e9c-ba2c-395ebea9ae80&typeCode=1"
-    }
-  ],
+  "cardsOnly": [],
   "houses": [
     {
       "street": "9-й Пятилетки",
@@ -178,12 +162,6 @@
       "num": "15",
       "managementUrl": "https://dom.gosuslugi.ru/#!/mkd?fiasHouseCode=32e2fc28-061b-47e1-839a-7840213f6e22&houseGuid=5cb2e6a8-fc4b-4c30-9d21-ccddd8a69f82&orgRootGuid=6b6af071-029f-4c0f-9ad0-067997fb129c",
       "houseUrl": "https://dom.gosuslugi.ru/#!/house-view?guid=5cb2e6a8-fc4b-4c30-9d21-ccddd8a69f82&typeCode=1"
-    },
-    {
-      "street": "Весенняя",
-      "num": "17",
-      "managementUrl": "https://dom.gosuslugi.ru/#!/mkd?fiasHouseCode=df95a3f4-e906-4d0c-8ea7-eb08c893286a&houseGuid=4681ba45-3d0d-4bed-a43f-b09f699151a0&orgRootGuid=6b6af071-029f-4c0f-9ad0-067997fb129c",
-      "houseUrl": "https://dom.gosuslugi.ru/#!/house-view?guid=4681ba45-3d0d-4bed-a43f-b09f699151a0&typeCode=1"
     },
     {
       "street": "Весенняя",
