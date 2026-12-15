@@ -76,6 +76,8 @@ $competitors=[['street'=>'Ленина','num'=>'2','lat'=>56.2,'lon'=>93.4,'uk'=
 $houses=[['street'=>'Ленина','num'=>'1']];
 $portfolio=[['street'=>'Ленина','num'=>'1','sourceId'=>'1','area'=>1300.5,'flats'=>61,'ukSince'=>'01.01.2019']];
 $rebuilt=$sync->rebuild($records,$geo,$competitors,$houses,$portfolio);
+$other=$rebuilt['competitors.json'][0];
+mkCheck(!isset($other['uk']) && !isset($other['ukSince']) && $other['flats']===60 && $other['year']===2000,'City technical cards never supply management');
 mkCheck(count($rebuilt['houses_geo.json'])===1 && count($rebuilt['competitors.json'])===99,'One company list controls membership');
 mkCheck($rebuilt['houses_geo.json'][0]['lat']===56.1 && $rebuilt['houses_geo.json'][0]['custom']==='keep','Missing source coordinates and custom metadata retained');
 mkCheck($rebuilt['houses_geo.json'][0]['area']===1300.5 && $rebuilt['houses_geo.json'][0]['flats']===61,'Totals from the same company listing');

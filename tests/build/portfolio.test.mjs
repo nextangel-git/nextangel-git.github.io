@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { otherManagedHouses } from '../../src/lib/public-safety.js';
+import { addressKey, otherManagedHouses } from '../../src/lib/public-safety.js';
 
 const read = path => fs.readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const data = name => JSON.parse(read(`src/data/${name}.json`));
@@ -39,4 +39,26 @@ test('home disclosure banner leads to the house picker without obsolete categori
   assert.equal(banner.querySelectorAll('a').length, 1);
   assert.equal(banner.querySelector('a').getAttribute('href'), '/disclosure#gis-houses-title');
   assert.equal(banner.querySelectorAll('.disc-card').length, 0);
+});
+
+test('city ownership comes from GIS, markers only from matched technical cards', () => {
+  const city = data('gis-city');
+  const own = data('houses').filter(h => !h.archived);
+  const external = otherManagedHouses(own, city.houses);
+  const cards = new Map(data('competitors').map(h => [addressKey(h), h]));
+  const noPin = external.filter(h => !Number.isFinite(cards.get(addressKey(h))?.lat) ||
+    !Number.isFinite(cards.get(addressKey(h))?.lon));
+  assert.equal(new Set(city.houses.map(addressKey)).size, city.houses.length);
+  assert.equal(new Set(city.houses.map(h => h.guid)).size, city.houses.length);
+  const home = new JSDOM(read('dist/index.html')).window.document;
+  const labels = [...home.querySelectorAll('.map-legend span')].map(e => e.textContent.trim());
+  const total = labels.reduce((n, label) => n + Number(label.match(/\((\d+)\)$/)[1]), 0);
+  assert.equal(total, own.length + external.length);
+  for (const h of external) {
+    const name = h.ogrn === '1067760313180' ? 'УК уточняется' : h.uk;
+    assert.ok(labels.some(label => label.startsWith(name + ' (')), name);
+  }
+  const links = [...home.querySelectorAll('.unmapped a')].map(a => a.href);
+  assert.equal(links.length, noPin.length);
+  for (const h of noPin) assert.ok(links.includes('https://dom.gosuslugi.ru/#!/house-view?guid=' + h.guid + '&typeCode=1'));
 });

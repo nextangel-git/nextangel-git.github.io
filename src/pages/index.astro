@@ -2,13 +2,15 @@
 import { safeHref, isShutdownVisible, russianPlural } from '../lib/public-safety.js';
 import Base from '../layouts/Base.astro';
 import { getHouses, getNews, getShutdowns } from '../lib/content.js';
-import { getOrgLegend } from '../lib/orgs.js';
+import { getOrgLegend, competitorHouses, formatAddress, hasCoordinates, cityDate } from '../lib/orgs.js';
 import vkPosts from '../data/vk_posts.json';
 import usefulData from '../data/useful.json';
 import { usefulEntries, publicationInfo } from '../lib/useful-order.js';
 import mingkhSync from '../data/mingkh_sync.json';
 
 const orgLegend = getOrgLegend();
+const unmapped = competitorHouses.filter(h => !hasCoordinates(h));
+const cityTotal = orgLegend.reduce((sum, item) => sum + item.count, 0);
 
 const houses = await getHouses();
 const latestNews = (await getNews()).slice(0, 4);
@@ -64,7 +66,7 @@ function tagFor(title) {
     <div class="container">
       <div class="section__head">
         <h2>Дома на карте</h2>
-        <span class="section__note">Выберите дом ЖКС, чтобы открыть его карточку</span>
+        <span class="section__note">{cityTotal} {russianPlural(cityTotal, ['дом', 'дома', 'домов'])} в городе · {cityTotal - unmapped.length} на карте</span>
       </div>
       <div class="map-legend">
         {orgLegend.map((o) => (
@@ -73,8 +75,13 @@ function tagFor(title) {
           </span>
         ))}
       </div>
-      <p class="map-note">Дома ЖКС — по <a href="/disclosure">ГИС ЖКХ</a>. Характеристики и координаты — по <a href={mingkhSync.companyUrl} target="_blank" rel="noopener">данным МинЖКХ ↗</a>, обновлено <time datetime={mingkhSync.checkedAt}>{new Date(mingkhSync.checkedAt + 'T12:00:00Z').toLocaleDateString('ru-RU', { timeZone: 'Asia/Krasnoyarsk' })}</time>. Сведения о других УК справочные.</p>
-      <div id="map" class="map" role="application" aria-label="Карта домов в управлении"></div>
+      <p class="map-note">Дома и управляющие организации — <a href="https://dom.gosuslugi.ru/#!/houses" target="_blank" rel="noopener">ГИС ЖКХ ↗</a> от {cityDate.split('-').reverse().join('.')}.
+        Характеристики и координаты — <a href="https://dom.mingkh.ru/krasnoyarskiy-kray/sosnovoborsk/" target="_blank" rel="noopener">МинЖКХ ↗</a> от <time datetime={mingkhSync.checkedAt}>{mingkhSync.checkedAt.split('-').reverse().join('.')}</time>.</p>
+      {unmapped.length > 0 && <details class="unmapped">
+        <summary>Без координат в МинЖКХ ({unmapped.length})</summary>
+        <ul>{unmapped.map(h => <li><a href={h.gisUrl} target="_blank" rel="noopener">{formatAddress(h)} ↗</a> — {h.uk}</li>)}</ul>
+      </details>}
+      <div id="map" class="map" role="application" aria-label="Многоквартирные дома Сосновоборска и управляющие организации"></div>
     </div>
   </section>
 
@@ -235,7 +242,7 @@ function tagFor(title) {
     import L from 'leaflet';
     import 'leaflet/dist/leaflet.css';
     import housesGeoAll from '../data/houses_geo.json';
-    import { orgColor, OURS_NAME, competitorHouses } from '../lib/orgs.js';
+    import { orgColor, OURS_NAME, competitorHouses, formatAddress, hasCoordinates } from '../lib/orgs.js';
 
     const activeAddresses = new Set(housesAll.filter(h => !h.archived).map(h => `${h.street}|${h.num}`));
     const housesGeo = housesGeoAll.filter((h) => !h.archived && activeAddresses.has(`${h.street}|${h.num}`)); // архивные не рисуем
@@ -266,10 +273,12 @@ function tagFor(title) {
       bounds.push([h.lat, h.lon]);
     }
     for (const c of competitorHouses) {
-      if (c.archived || !Number.isFinite(c.lat) || !Number.isFinite(c.lon)) continue;
+      if (!hasCoordinates(c)) continue;
+      bounds.push([c.lat, c.lon]);
+      const facts = [c.year && c.year + ' г.', c.floors && 'Этажей — ' + c.floors, c.flats && 'Квартир — ' + c.flats].filter(Boolean).join(' · ');
       L.marker([c.lat, c.lon], { icon: markerIcon(orgColor(c.uk), false), title: `${c.street}, ${c.num}` })
         .addTo(map)
-        .bindPopup(`<strong>${esc(c.street)}, ${esc(c.num)}</strong><br><small>${esc(c.uk)}</small>`);
+        .bindPopup(`<strong>${esc(formatAddress(c))}</strong><br>${esc(c.uk)}<br>${facts ? '<small>' + esc(facts) + '</small><br>' : ''}<a href="${esc(c.gisUrl)}" target="_blank" rel="noopener">Карточка ГИС ЖКХ ↗</a>`);
     }
     if (bounds.length) map.fitBounds(bounds, { padding: [24, 24] });
   </script>
@@ -290,7 +299,8 @@ function tagFor(title) {
 
   <script>
     import housesAll from '../data/houses.json';
-    const houses = housesAll.filter(h => !h.archived);
+    import { competitorHouses, formatAddress, OURS_NAME } from '../lib/orgs.js';
+    const houses = [...housesAll.filter(h => !h.archived).map(({street, num}) => ({street, num})), ...competitorHouses];
     const input = document.getElementById('house-input');
     const resultsBox = document.getElementById('house-results');
     let activeIdx = -1;
@@ -309,9 +319,9 @@ function tagFor(title) {
         const btn = document.createElement('button');
         btn.type = 'button';
         const address = document.createElement('span');
-        address.textContent = `ул. ${h.street}, ${h.num}`;
+        address.textContent = formatAddress(h);
         const status = document.createElement('small');
-        status.textContent = 'в управлении';
+        status.textContent = h.gisUrl ? h.uk : OURS_NAME;
         btn.append(address, status);
         btn.addEventListener('click', () => selectHouse(h));
         resultsBox.appendChild(btn);
@@ -320,15 +330,16 @@ function tagFor(title) {
     }
 
     function selectHouse(h) {
-      input.value = `ул. ${h.street}, ${h.num}`;
+      input.value = formatAddress(h);
       resultsBox.hidden = true;
-      location.href = `/house?street=${encodeURIComponent(h.street)}&num=${encodeURIComponent(h.num)}`;
+      location.href = h.gisUrl || `/house?street=${encodeURIComponent(h.street)}&num=${encodeURIComponent(h.num)}`;
     }
 
     input.addEventListener('input', () => {
       const q = normalize(input.value);
       if (q.length < 2) { resultsBox.hidden = true; return; }
-      render(houses.filter((h) => normalize(`${h.street} ${h.num}`).includes(q)));
+      const address = h => normalize(`${h.street} ${h.num}`);
+      render(houses.filter(h => address(h).includes(q)).sort((a,b) => Number(address(b) === q) - Number(address(a) === q)));
     });
 
     input.addEventListener('keydown', (e) => {

@@ -2,9 +2,21 @@
 // остальные — по убыванию количества домов.
 import competitors from '../data/competitors.json';
 import houses from '../data/houses.json';
-import { otherManagedHouses } from './public-safety.js';
+import registry from '../data/gis-city.json';
+import { addressKey, otherManagedHouses } from './public-safety.js';
 
-export const competitorHouses = otherManagedHouses(houses, competitors);
+// The live JKS license list takes precedence over the periodic city export.
+const tech = new Map(competitors.map(h => [addressKey(h), h]));
+export const competitorHouses = otherManagedHouses(houses, registry.houses).map(h => ({
+  ...tech.get(addressKey(h)),
+  ...h,
+  uk: h.ogrn === '1067760313180' ? 'УК уточняется' : h.uk,
+  gisUrl: 'https://dom.gosuslugi.ru/#!/house-view?guid=' + encodeURIComponent(h.guid) + '&typeCode=1',
+}));
+export const formatAddress = h => (h.street.startsWith('пр-т ') ? '' : 'ул. ') + h.street + ', ' + h.num;
+export const hasCoordinates = h => Number.isFinite(h.lat) && Number.isFinite(h.lon);
+export const cityDate = registry.date;
+
 
 export const OURS_NAME = 'УК «Жилкомсервис»';
 export const OURS_COUNT = houses.filter((h) => !h.archived).length;
@@ -20,6 +32,7 @@ const PALETTE = [
   '#5e35b1', // индиго
   '#7cb342', // лайм
   '#546e7a', // серо-синий
+  '#a16207', '#0077b6', '#933459', '#234d20', '#67503a', '#6272bc',
 ];
 
 export function getOrgLegend() {

@@ -312,6 +312,11 @@ final class JksMingkhSync {
         return $result;
     }
 
+    // City management is joined from the public GIS register at build time.
+    private static function technicalCard(array $row): array {
+        return array_intersect_key($row,array_flip(['street','num','lat','lon','year','floors','flats','area','entrances','sourceUrl']));
+    }
+
     public function syncRegistry(array $registry,array $houses,array $geo,array $others,array $links,array $meta,bool $refresh): array {
         $old=[]; $points=[]; $outside=[];
         foreach ($houses as $h) $old[self::key($h['street'],$h['num'])]=$h;
@@ -335,7 +340,7 @@ final class JksMingkhSync {
         }
         foreach (array_diff_key($active,$registry) as $key=>$h) {
             $point=$points[$key];
-            $outside[$key]=['street'=>$h['street'],'num'=>$h['num'],'lat'=>$point['lat'],'lon'=>$point['lon'],'uk'=>'УК уточняется','ukSince'=>null];
+            $outside[$key]=self::technicalCard($point);
             foreach (['archived'=>true,'archiveReason'=>'Завершён период управления в ГИС ЖКХ'] as $field=>$value) {
                 $old[$key][$field]=$points[$key][$field]=$value;
             }
@@ -428,19 +433,12 @@ final class JksMingkhSync {
                 if (isset($record['uk']) && !self::ownUk($record['uk'])) $this->report['ownershipRisks'][]=['street'=>$street,'num'=>$num,'sourceUk'=>$record['uk'],'type'=>'company_list_card_disagree'];
             } else {
                 $entry=$old[$key] ?? ['street'=>$street,'num'=>$num];
-                unset($entry['archived']);
-                $entry['uk']=$record['uk'] ?? ($entry['uk'] ?? 'нет данных об УК');
-                $entry['ukSince']=$record['ukSince'] ?? ($entry['ukSince'] ?? null);
+                $entry=self::technicalCard($entry);
+                foreach (['year','floors','flats','area','entrances','sourceUrl'] as $field) {
+                    if (isset($record[$field])) $entry[$field]=$record[$field];
+                }
                 [$entry['lat'],$entry['lon']]=$coordinates;
                 if ($entry['lat']===null || $entry['lon']===null) $this->report['warnings'][]=['type'=>'coordinates_missing','street'=>$street,'num'=>$num];
-                if (isset($entry['gisUk'])) {
-                    $entry['uk']=$entry['gisUk'];
-                    $entry['ukSince']=$entry['gisSince'] ?? null;
-                }
-                if (self::ownUk($entry['uk'])) {
-                    $this->report['ownershipRisks'][]=['street'=>$street,'num'=>$num,'sourceUk'=>$entry['uk'],'type'=>'card_absent_from_company_list'];
-                    $entry['uk']='УК уточняется';
-                }
                 $resultCompetitors[]=$entry;
             }
         }

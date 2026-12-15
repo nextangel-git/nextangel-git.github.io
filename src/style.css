@@ -446,6 +446,11 @@ html.vi .faq__item summary::after { color: #000; }
 .legend--ours { font-weight: 700; color: var(--ink); }
 .map-note { font-size: .8rem; color: var(--gray); margin: 6px 0 10px; }
 .map-legend { display: flex; gap: 8px 22px; flex-wrap: wrap; margin-bottom: 12px; font-size: .88rem; color: var(--gray); }
+#house-results small { text-align: right; max-width: 52%; overflow-wrap: anywhere; }
+.unmapped { margin: 0 0 14px; font-size: .9rem; }
+.unmapped summary { cursor: pointer; color: var(--blue); font-weight: 600; }
+.unmapped ul { margin: 8px 0; padding-left: 20px; }
+.unmapped li { padding: 3px 0; }
 .map-legend .dot {
   display: inline-block; width: 12px; height: 12px; border-radius: 50%;
   margin-right: 6px; vertical-align: -1px;
