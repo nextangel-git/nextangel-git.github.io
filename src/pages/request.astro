@@ -8,7 +8,7 @@ import Base from '../layouts/Base.astro';
     <div class="request-grid">
       <div>
         <h1>Оставить заявку</h1>
-        <p class="disc-intro">Опишите проблему — отправим обращение на электронную почту УК. Если аварийная ситуация (прорыв, затопление, запах газа) — звоните сразу: <strong>8 (391-31) 2-00-62</strong> (круглосуточно).</p>
+        <p class="disc-intro">Опишите проблему — отправим обращение на электронную почту УК. Если аварийная ситуация (прорыв, затопление, запах газа) — звоните сразу: <strong><a href="tel:83913120062">8 (391-31) 2-00-62</a> или <a href="tel:+79135640062">8 (913) 564-0062</a></strong> (круглосуточно).</p>
 
         <p id="request-unavailable" class="house__note">Если форма не появилась, включите JavaScript или напишите на <a href="mailto:uk@jks.ooo">uk@jks.ooo</a>. Телефон приёмной: 8 (391-31) 2-13-74.</p>
         <form id="request-form" class="form" method="post" novalidate hidden>
@@ -89,6 +89,7 @@ import Base from '../layouts/Base.astro';
           <h3>Аварийная ситуация?</h3>
           <p>Не ждите ответа на форму — звоните:</p>
           <a class="side-card__phone" href="tel:83913120062">8 (391-31) 2-00-62</a>
+          <a href="tel:+79135640062" class="side-card__phone">8 (913) 564-0062</a>
           <a class="side-card__phone" href="tel:83913120063">8 (391-31) 2-00-63</a>
           <p class="side-card__note">круглосуточно, без выходных</p>
         </div>

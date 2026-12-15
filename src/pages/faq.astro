@@ -12,7 +12,9 @@ import faq from '../data/faq.json';
       {faq.map((f, i) => (
         <details class="faq__item">
           <summary>{f.q}</summary>
-          <p>{f.a}</p>
+          <p>{f.a.split(/(8 \((?:391-31|913)\) (?:\d-\d{2}-\d{2}|\d{3}-\d{4}))/g).map((part, i) =>
+            i % 2 ? <a href={'tel:+7' + part.replace(/\D/g, '').slice(1)}>{part}</a> : part
+          )}</p>
         </details>
       ))}
     </div>

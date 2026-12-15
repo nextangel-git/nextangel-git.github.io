@@ -31,7 +31,7 @@ h2 { font-size: 1.7rem; letter-spacing: -0.01em; }
 /* ===== Топбар ===== */
 .topbar { background: var(--blue-dark); color: #dbeafe; font-size: .85rem; }
 .topbar__inner { display: flex; justify-content: space-between; align-items: center; min-height: 38px; gap: 12px; flex-wrap: wrap; }
-.topbar__contacts { display: flex; gap: 18px; }
+.topbar__contacts { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-block: 6px; }
 .topbar__item { color: #dbeafe; display: inline-flex; align-items: center; gap: 6px; }
 .topbar__item:hover { color: #fff; }
 .topbar__item--alarm { color: #fcd34d; font-weight: 600; }
