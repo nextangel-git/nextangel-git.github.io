@@ -28,13 +28,15 @@ async function setup(t, fetchImpl, url = 'https://example.test/request') {
   w.fetch = fetchImpl;
   w.AbortSignal = AbortSignal;
   w.HTMLElement.prototype.scrollIntoView = () => {};
+  w.document.getElementById('request-form').dataset.services = JSON.stringify(['Замена розетки']);
   w.eval(script);
   await new Promise(resolve => setImmediate(resolve));
   if (captcha.widgets.size) captcha.solve();
   const form = w.document.getElementById('request-form');
+  const initial = { topic: form.elements.topic.value, text: form.elements.text.value };
   for (const [name, value] of Object.entries({ fio: 'Тест формы', phone: '+7 999 000 00 00', house: 'ул. Тестовая, 1', flat: ' 17 ', text: 'Изолированная проверка — не отправляется', topic: 'Другое' })) form.elements[name].value = value;
   form.elements.pdn.checked = true;
-  return { w, form, captcha, submit: () => form.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })) };
+  return { w, form, initial, captcha, submit: () => form.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })) };
 }
 
 async function settled(w) {
@@ -186,4 +188,12 @@ test('oversized or excessive photo selection blocks submission until corrected o
   w.document.querySelector('[data-photo-clear]').click();
   assert.equal(input.checkValidity(),true);
   assert.equal(w.document.querySelectorAll('[data-photo-list] li').length,0);
+});
+
+test('service orders prefill only catalog entries and stay editable', async t => {
+  const order = await setup(t, null, 'https://example.test/request?service=Замена%20розетки');
+  assert.equal(order.initial.topic, 'Заказ платной услуги');
+  assert.match(order.initial.text, /Замена розетки/);
+  const unknown = await setup(t, null, 'https://example.test/request?service=unknown');
+  assert.deepEqual(unknown.initial, { topic: '', text: '' });
 });

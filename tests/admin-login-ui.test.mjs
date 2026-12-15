@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom';
 import { COLLECTIONS } from '../src/lib/collections.mjs';
 import { mountSmartCaptcha } from '../src/lib/smartcaptcha.js';
 import { photoSize } from '../src/lib/request-photos.js';
+import { newsEntries } from '../src/lib/public-safety.js';
 import { usefulEntries } from '../src/lib/useful-order.js';
 import { mountRichEditors } from '../src/lib/rich-editor.js';
 import { mockSmartCaptcha } from './helpers/smartcaptcha.mjs';
@@ -29,7 +30,7 @@ async function setup(t, url = 'https://jks.ooo/admin', authenticated = false, re
   let state = { authenticated, user: authenticated ? { username: 'editor' } : null, csrf: 'session' };
   const calls = { session: 0, login: [], read: [], password: [], logout: 0, requests: [] };
   const deps = {
-    COLLECTIONS, ...dataHelpers, mountSmartCaptcha, photoSize, usefulEntries, mountRichEditors,
+    COLLECTIONS, ...dataHelpers, mountSmartCaptcha, photoSize, usefulEntries, newsEntries, mountRichEditors,
     getSessionState: () => ({ ...state }),
     clearSession: () => { state = { authenticated: false, user: null, csrf: '' }; },
     refreshSession: async () => { calls.session++; return { ...state }; },

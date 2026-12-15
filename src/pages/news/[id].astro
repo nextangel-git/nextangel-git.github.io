@@ -30,6 +30,7 @@ const t = tagFor(n.title);
       {n.body
         ? <div class="article__body" set:html={articleHtml(n.body)} />
         : n.desc && <div class="article__body"><p>{n.desc}</p></div>}
+      {n.url && safeHref(n.url) !== '#' && <p><a href={safeHref(n.url)} target="_blank" rel="noopener">Источник новости ↗</a></p>}
       {n.files && n.files.length > 0 && (
         <div class="article__files">
           <h3>Приложенные документы</h3>

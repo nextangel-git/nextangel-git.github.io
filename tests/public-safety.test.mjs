@@ -52,3 +52,11 @@ test('only explicitly confirmed, valid UK service prices are public', () => {
   assert.equal(confirmedServicePrice({ price: 500, priceConfirmed: true }), 500);
   assert.equal(confirmedServicePrice({ price: 0, priceConfirmed: true }), 0);
 });
+
+test('newest news first without changing edit and delete indexes', async () => {
+  const { newsEntries } = await import('../src/lib/public-safety.js');
+  const data = ['10.01.2026','12.01.2026','11.01.2026','12.01.2026'].map(date => ({ date }));
+  const sorted = newsEntries(data);
+  assert.deepEqual(sorted.map(([index]) => index), [3,1,2,0]);
+  for (const [index, item] of sorted) assert.equal(item, data[index]);
+});

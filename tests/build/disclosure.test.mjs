@@ -19,6 +19,12 @@ test('disclosure serves each approved address and matching official house links 
     if (!matches.length) {
       const row = [...doc.querySelectorAll('.gis-house')].find(r => r.dataset.street === h.street && r.dataset.num === h.num);
       assert.equal(row.querySelector('a').href, links.housesUrl, 'New addresses keep a working registry fallback');
+      const card = links.cardsOnly.find(g => g.street === h.street && g.num === h.num);
+      if (card) {
+        assert.equal(row.querySelector('a[href*="house-view"]').href, card.houseUrl);
+        assert.equal(row.querySelector('a[href*="index=7"]'), null, 'No management reports inferred from a house card');
+        assert.equal(new URL(card.houseUrl).origin, 'https://dom.gosuslugi.ru');
+      }
       continue;
     }
     const g = matches[0];

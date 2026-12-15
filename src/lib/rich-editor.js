@@ -70,6 +70,8 @@ export function mountRichEditors(form) {
     content.addEventListener('paste', event => {
       event.preventDefault();
       const text = event.clipboardData?.getData('text/plain') || '';
+      if (!text) return;
+      remember();
       execute('insertText', text);
     });
     // Do not allow dropped HTML/files to bypass paste sanitization.
@@ -80,7 +82,8 @@ export function mountRichEditors(form) {
         throw new Error('Заполните текст статьи');
       }
       // Preserve untouched existing content byte-for-byte.
-      if (dirty) textarea.value = cleanEditorHtml(document, content.innerHTML);
+      if (dirty) textarea.value = content.textContent.trim() || content.querySelector('img[src]')
+        ? cleanEditorHtml(document, content.innerHTML) : '';
     });
   }
   return () => editors.forEach(sync => sync());

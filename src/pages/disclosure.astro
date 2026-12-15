@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { russianPlural } from '../lib/public-safety.js';
 import { getHouses } from '../lib/content.js';
 import gis from '../data/gis-links.json';
-const houses = (await getHouses()).map(h => ({ ...h, gis: gis.houses.find(g => g.street === h.street && g.num === h.num) }));
+const houses = (await getHouses()).map(h => ({ ...h, gis: [...gis.houses, ...gis.cardsOnly].find(g => g.street === h.street && g.num === h.num) }));
 function streetCount(street) {
   const count = houses.filter(h => h.street === street).length;
   return [count, russianPlural(count, ['адрес', 'адреса', 'адресов'])].join(' ');
@@ -44,8 +44,8 @@ const streets = [...new Set(houses.map(h => h.street))].sort((a, b) => a.localeC
               <li class="gis-house" data-street={h.street} data-num={h.num}>
                 <strong>{h.street}, {h.num}</strong>
                 <div class="gis-house-links">
-                  {h.gis && <a href={`${h.gis.managementUrl}&index=7`} target="_blank" rel="noopener">Отчёты по управлению ↗</a>}
-                  <a href={h.gis?.managementUrl ?? gis.housesUrl} target="_blank" rel="noopener">{h.gis ? 'Документы и управление' : 'Найти в перечне ГИС ЖКХ'} ↗</a>
+                  {h.gis?.managementUrl && <a href={`${h.gis.managementUrl}&index=7`} target="_blank" rel="noopener">Отчёты по управлению ↗</a>}
+                  <a href={h.gis?.managementUrl ?? gis.housesUrl} target="_blank" rel="noopener">{h.gis?.managementUrl ? 'Документы и управление' : 'Найти в перечне ГИС ЖКХ'} ↗</a>
                   {h.gis && <a href={h.gis.houseUrl} target="_blank" rel="noopener">Карточка дома ↗</a>}
                 </div>
               </li>

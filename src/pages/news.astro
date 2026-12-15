@@ -19,9 +19,9 @@ function tagFor(title) {
     <p class="disc-intro">Оперативная лента — также в нашей группе <a href="https://vk.ru/ooojks" target="_blank" rel="noopener">ВКонтакте</a>.</p>
 
     <div class="disc-cats" id="news-years">
-      <button type="button" class="chip chip--active" data-year="">Все · {news.length}</button>
+      <button type="button" class="chip chip--active" aria-pressed="true" data-year="">Все · {news.length}</button>
       {years.map((y) => (
-        <button type="button" class="chip" data-year={y}>{y} · {news.filter((n) => (n.date || '').endsWith(y)).length}</button>
+        <button type="button" class="chip" aria-pressed="false" data-year={y}>{y} · {news.filter((n) => (n.date || '').endsWith(y)).length}</button>
       ))}
     </div>
 
@@ -49,7 +49,10 @@ function tagFor(title) {
     const chips = document.querySelectorAll('#news-years .chip');
     chips.forEach((chip) => {
       chip.addEventListener('click', () => {
-        chips.forEach((c) => c.classList.toggle('chip--active', c === chip));
+        chips.forEach(c => {
+          c.classList.toggle('chip--active', c === chip);
+          c.setAttribute('aria-pressed', String(c === chip));
+        });
         const year = chip.dataset.year;
         document.querySelectorAll('#news-list .news-card').forEach((card) => {
           card.style.display = !year || card.dataset.year === year ? '' : 'none';

@@ -55,3 +55,9 @@ export function confirmedServicePrice(service) {
   return service.priceConfirmed === true && Number.isFinite(service.price) && service.price >= 0
     ? service.price : null;
 }
+
+// Keep the original file index for edit/delete routes, including same-day news.
+export function newsEntries(items) {
+  return items.map((item, index) => [index, item])
+    .sort(([i, a], [j, b]) => newsTimestamp(b.date) - newsTimestamp(a.date) || j - i);
+}

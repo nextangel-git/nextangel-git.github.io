@@ -15,9 +15,9 @@ const fmt = (n) => n.toLocaleString('ru-RU');
     <p class="house__note">Если цена не указана, уточните стоимость в приёмной перед заказом работ.</p>
 
     <div class="disc-cats" id="svc-cats">
-      <button type="button" class="chip chip--active" data-cat="">Все услуги · {services.reduce((s, c) => s + c.items.length, 0)}</button>
+      <button type="button" class="chip chip--active" aria-pressed="true" data-cat="">Все услуги · {services.reduce((s, c) => s + c.items.length, 0)}</button>
       {services.map((c) => (
-        <button type="button" class="chip" data-cat={c.cat}>{c.cat} · {c.items.length}</button>
+        <button type="button" class="chip" aria-pressed="false" data-cat={c.cat}>{c.cat} · {c.items.length}</button>
       ))}
     </div>
 
@@ -33,7 +33,7 @@ const fmt = (n) => n.toLocaleString('ru-RU');
                   {confirmedServicePrice(s) !== null ? `от ${fmt(s.price)} ₽` : 'по запросу'}
                   {confirmedServicePrice(s) !== null && s.unit && <small> / {s.unit}</small>}
                 </span>
-                <a class="btn btn--ghost svc-card__btn" href="/request">Заказать</a>
+                <a class="btn btn--ghost svc-card__btn" href={`/request?service=${encodeURIComponent(s.name)}`} aria-label={`Заказать — ${s.name}`}>Заказать</a>
               </div>
             ))}
           </div>
@@ -46,12 +46,18 @@ const fmt = (n) => n.toLocaleString('ru-RU');
     const chips = document.querySelectorAll('#svc-cats .chip');
     chips.forEach((chip) => {
       chip.addEventListener('click', () => {
-        chips.forEach((c) => c.classList.toggle('chip--active', c === chip));
+        chips.forEach(c => {
+          c.classList.toggle('chip--active', c === chip);
+          c.setAttribute('aria-pressed', String(c === chip));
+        });
         const cat = chip.dataset.cat;
         document.querySelectorAll('.svc-group').forEach((g) => {
           g.style.display = !cat || g.dataset.cat === cat ? '' : 'none';
         });
       });
     });
+    const requested = new URLSearchParams(location.search).get('category');
+    const initial = [...chips].find(c => c.dataset.cat === requested);
+    initial?.click();
   </script>
 </Base>

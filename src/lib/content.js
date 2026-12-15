@@ -1,6 +1,6 @@
 // Слой данных: локальные JSON-файлы (src/data/). Правятся через свою админку
 // (/admin → GitHub API) или вручную. Никаких внешних CMS.
-import { newsTimestamp } from './public-safety.js';
+import { newsEntries } from './public-safety.js';
 import housesLocal from '../data/houses.json';
 import docsLocal from '../data/documents.json';
 import newsLocal from '../data/news.json';
@@ -17,10 +17,10 @@ export async function getDocuments() {
 
 export async function getNews() {
   // стабильный slug: id старой новости из URL, иначе id записи
-  return newsLocal.map((n) => ({
+  return newsEntries(newsLocal).map(([, n]) => ({
     ...n,
     slug: n.slug || (n.url && (n.url.match(/news\/(\d+)\.html/) || [])[1]) || String(n.id),
-  })).sort((a, b) => newsTimestamp(b.date) - newsTimestamp(a.date));
+  }));
 }
 
 export async function getServices() {

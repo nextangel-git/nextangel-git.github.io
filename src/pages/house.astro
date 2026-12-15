@@ -11,7 +11,7 @@ import Base from '../layouts/Base.astro';
     import housesGeoAll from '../data/houses_geo.json';
     import docs from '../data/documents.json';
     import gis from '../data/gis-links.json';
-    import { escapeHtml as esc, safeHref } from '../lib/public-safety.js';
+    import { escapeHtml as esc, safeHref, russianPlural } from '../lib/public-safety.js';
     const houses = housesAll.filter(h => !h.archived);
     const housesGeo = housesGeoAll.filter(h => !h.archived);
     const root = document.getElementById('house-root');
@@ -30,8 +30,8 @@ import Base from '../layouts/Base.astro';
     // реальные документы, привязанные к дому через админку (поле «Дом»)
     const houseDocsHtml = (addr) => {
       const mine = docs.filter((d) => norm(d.house) === norm(addr));
-      const source = gis.houses.find(h => norm(h.street) === norm(house?.street) && norm(h.num) === norm(house?.num));
-      const gisLink = `<p class="house__note" style="margin-top:14px">${source ? `<a href="${esc(safeHref(source.managementUrl + '&index=7'))}" target="_blank" rel="noopener">Отчёты по управлению в ГИС ЖКХ ↗</a><br />` : ''}<a href="${esc(safeHref(source?.managementUrl || gis.housesUrl))}" target="_blank" rel="noopener">Документы и управление в ГИС ЖКХ ↗</a>${source ? ` · <a href="${esc(safeHref(source.houseUrl))}" target="_blank" rel="noopener">Карточка дома в ГИС ЖКХ ↗</a>` : ''}</p><p class="house__note" style="margin-top:10px">Договор, сведения о работах и услугах публикуются в ГИС ЖКХ. <a href="/disclosure?street=${encodeURIComponent(house?.street || '')}&num=${encodeURIComponent(house?.num || '')}">Как найти нужный документ</a></p>`;
+      const source = [...gis.houses, ...gis.cardsOnly].find(h => norm(h.street) === norm(house?.street) && norm(h.num) === norm(house?.num));
+      const gisLink = `<p class="house__note" style="margin-top:14px">${source?.managementUrl ? `<a href="${esc(safeHref(source.managementUrl + '&index=7'))}" target="_blank" rel="noopener">Отчёты по управлению в ГИС ЖКХ ↗</a><br />` : ''}<a href="${esc(safeHref(source?.managementUrl || gis.housesUrl))}" target="_blank" rel="noopener">${source?.managementUrl ? 'Документы и управление в ГИС ЖКХ' : 'Перечень домов в ГИС ЖКХ'} ↗</a>${source ? ` · <a href="${esc(safeHref(source.houseUrl))}" target="_blank" rel="noopener">Карточка дома в ГИС ЖКХ ↗</a>` : ''}</p><p class="house__note" style="margin-top:10px">Договор, сведения о работах и услугах публикуются в ГИС ЖКХ. <a href="/disclosure?street=${encodeURIComponent(house?.street || '')}&num=${encodeURIComponent(house?.num || '')}">Как найти нужный документ</a></p>`;
       if (!mine.length) return gisLink;
       const byCat = Object.create(null);
       for (const d of mine) (byCat[d.cat] ??= []).push(d);
@@ -69,9 +69,9 @@ import Base from '../layouts/Base.astro';
               <p class="house__sub"><span class="badge badge--ok">В управлении УК «Жилкомсервис»</span></p>
               <div class="house-facts">
                 ${house.year ? `<div class="stat"><svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14z"/></svg><b>${esc(house.year)}</b><span>год постройки</span></div>` : ''}
-                ${house.floors ? `<div class="stat"><svg viewBox="0 0 24 24"><path d="M3 21h18v-2H5V5H3zM7 17h10v-2H7zm0-5h10V9H7z"/></svg><b>${esc(house.floors)}</b><span>этажей</span></div>` : ''}
-                ${house.entrances ? `<div class="stat"><svg viewBox="0 0 24 24"><path d="M12 3 3 10v11h6v-6h6v6h6V10z"/></svg><b>${esc(house.entrances)}</b><span>подъезд${house.entrances === 1 ? '' : house.entrances < 5 ? 'а' : 'ов'}</span></div>` : ''}
-                ${house.flats ? `<div class="stat"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg><b>${esc(house.flats)}</b><span>квартир</span></div>` : ''}
+                ${house.floors ? `<div class="stat"><svg viewBox="0 0 24 24"><path d="M3 21h18v-2H5V5H3zM7 17h10v-2H7zm0-5h10V9H7z"/></svg><b>${esc(house.floors)}</b><span>${russianPlural(house.floors, ['этаж','этажа','этажей'])}</span></div>` : ''}
+                ${house.entrances ? `<div class="stat"><svg viewBox="0 0 24 24"><path d="M12 3 3 10v11h6v-6h6v6h6V10z"/></svg><b>${esc(house.entrances)}</b><span>${russianPlural(house.entrances, ['подъезд','подъезда','подъездов'])}</span></div>` : ''}
+                ${house.flats ? `<div class="stat"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg><b>${esc(house.flats)}</b><span>${russianPlural(house.flats, ['квартира','квартиры','квартир'])}</span></div>` : ''}
                 ${house.area ? `<div class="stat"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zm2 2v10h14V7z"/></svg><b>${Math.round(house.area).toLocaleString('ru-RU')}</b><span>м² площади</span></div>` : ''}
                 ${house.ukSince ? `<div class="stat stat--wide"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 10.6 4.2 2.5-.8 1.3-4.9-3V7h1.5z"/></svg><span>в управлении с <b>${esc(house.ukSince)}</b></span></div>` : ''}
               </div>

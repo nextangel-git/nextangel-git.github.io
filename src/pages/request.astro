@@ -1,5 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
+import { getServices } from '../lib/content.js';
+const serviceNames = (await getServices()).flatMap(group => group.items.map(item => item.name));
 ---
 <Base title="Оставить заявку — УК «Жилкомсервис»"
       description="Онлайн-заявка в управляющую компанию «Жилкомсервис», Сосновоборск.">
@@ -11,7 +13,7 @@ import Base from '../layouts/Base.astro';
         <p class="disc-intro">Опишите проблему — отправим обращение на электронную почту УК. Если аварийная ситуация (прорыв, затопление, запах газа) — звоните сразу: <strong><a href="tel:83913120062">8 (391-31) 2-00-62</a> или <a href="tel:+79135640062">8 (913) 564-0062</a></strong> (круглосуточно).</p>
 
         <p id="request-unavailable" class="house__note">Если форма не появилась, включите JavaScript или напишите на <a href="mailto:uk@jks.ooo">uk@jks.ooo</a>. Телефон приёмной: 8 (391-31) 2-13-74.</p>
-        <form id="request-form" class="form" method="post" novalidate hidden>
+        <form id="request-form" class="form" data-services={JSON.stringify(serviceNames)} method="post" novalidate hidden>
           <fieldset id="request-fields" class="request-fields" aria-label="Обращение в УК" disabled>
           <label class="form__field">
             <span>ФИО *</span>
@@ -145,6 +147,12 @@ import Base from '../layouts/Base.astro';
     });
 
     const form = document.getElementById('request-form');
+    const service = params.get('service');
+    if (service && JSON.parse(form.dataset.services || '[]').includes(service) &&
+        !form.elements.topic.value && !form.elements.text.value) {
+      form.elements.topic.value = 'Заказ платной услуги';
+      form.elements.text.value = 'Прошу выполнить услугу «' + service + '».';
+    }
     let submitting = false;
     let lastAttempt;
     const btn = form.querySelector('button[type=submit]');

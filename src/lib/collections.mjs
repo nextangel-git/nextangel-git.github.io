@@ -11,7 +11,7 @@ export const COLLECTIONS = {
       { key: 'url', label: 'Ссылка (необязательно)', type: 'url' },
       { key: 'body', label: 'Полный текст', type: 'textarea', richText: true },
     ],
-    defaults: () => ({ date: new Date().toLocaleDateString('ru-RU'), id: Date.now() }),
+    defaults: () => ({ date: publicationNow().slice(0, 10), id: Date.now() }),
     display: (x) => `${x.date || ''} — ${x.title}`,
   },
   documents: {
