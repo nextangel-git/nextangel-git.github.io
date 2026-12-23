@@ -312,6 +312,7 @@ jks.ooo/
 <!-- jks-source-sync:start -->
 ## Журнал автоматического обновления
 
+- 23.12.2026 08:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 - 23.12.2026 04:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 - 21.12.2026 11:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 - 20.12.2026 04:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
@@ -341,7 +342,6 @@ jks.ooo/
 - 26.11.2026 04:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 - 25.11.2026 08:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 - 25.11.2026 04:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
-- 24.11.2026 17:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 <!-- jks-source-sync:end -->
 
 ## 25.11.2026 — визуальный редактор новостей и статей
