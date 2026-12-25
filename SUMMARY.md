@@ -312,6 +312,7 @@ jks.ooo/
 <!-- jks-source-sync:start -->
 ## Журнал автоматического обновления
 
+- 25.12.2026 09:18 (Красноярск): cron NIC.RU, Городской реестр ГИС ЖКХ; получено записей: 147; обновлены src/data/gis-city.json, src/data/map-points.json. Сборку и доставку выполняет GitHub Actions.
 - 25.12.2026 08:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 - 25.12.2026 04:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 - 23.12.2026 08:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
@@ -341,7 +342,6 @@ jks.ooo/
 - 30.11.2026 12:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 - 27.11.2026 08:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 - 27.11.2026 04:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
-- 26.11.2026 04:17 (Красноярск): cron NIC.RU, VK; получено записей: 10; обновлены src/data/vk_posts.json. Сборку и доставку выполняет GitHub Actions.
 <!-- jks-source-sync:end -->
 
 ## 25.11.2026 — визуальный редактор новостей и статей
