@@ -260,6 +260,37 @@ final class JksAdminApi {
         $this->github('PATCH', self::REPO . '/git/refs/heads/' . self::BRANCH, ['sha' => $sha, 'force' => false]);
         return ['commit' => $sha, 'sha' => $sha];
     }
+    // Only dispatched after the normal HTTPS, host and admin session checks.
+    private function sendTariffFile(bool $book): void {
+        $path = $this->privateDir . '/tariffs-2027.json';
+        $raw = is_file($path) && !is_link($path) && filesize($path) <= 4000000
+            ? @file_get_contents($path) : false;
+        $data = is_string($raw) ? json_decode($raw, true) : null;
+        $value = $data[$book ? 'xlsx' : 'html'] ?? null;
+        $body = is_string($value) ? base64_decode($value, true) : false;
+        if (!$body || ($book ? substr($body, 0, 4) !== "PK\x03\x04" : substr_count($body, '<script>') !== 1)) {
+            throw new JksApiError(404, 'tariffs_missing', 'Карта и расчёт пока недоступны.');
+        }
+        header('Cache-Control: no-store, private, max-age=0');
+        header('Pragma: no-cache');
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
+        header('Referrer-Policy: no-referrer');
+        header('Cross-Origin-Resource-Policy: same-origin');
+        header('X-Robots-Tag: noindex, nofollow, noarchive');
+        if ($book) {
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename="JKS-2027.xlsx"');
+            header("Content-Security-Policy: default-src 'none'; sandbox");
+        } else {
+            $nonce = base64_encode(random_bytes(24));
+            header('Content-Type: text/html; charset=utf-8');
+            header("Content-Security-Policy: default-src 'none'; script-src 'nonce-{$nonce}'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+            $body = str_replace('<script>', '<script nonce="' . $nonce . '">', $body);
+        }
+        echo $body;
+        exit;
+    }
     public function dispatch(): array {
         if (($_SERVER['HTTPS'] ?? '') !== 'on' && ($_SERVER['HTTPS'] ?? '') !== '1') throw new JksApiError(403, 'https_required', 'Для входа нужен HTTPS.');
         if (strtolower($_SERVER['HTTP_HOST'] ?? '') !== 'jks.ooo') throw new JksApiError(403, 'host', 'Админка доступна только на jks.ooo.');
@@ -268,8 +299,8 @@ final class JksAdminApi {
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         $action = $_GET['action'] ?? 'session';
         if (!is_string($action)) throw new JksApiError(400, 'action', 'Неизвестная операция.');
-        $expectedMethod = in_array($action, ['session', 'read','requests','request-photo'], true) ? 'GET' : 'POST';
-        if (!in_array($action, ['session', 'login', 'logout', 'password', 'read', 'commit','requests','request-photo'], true)) throw new JksApiError(404, 'action', 'Неизвестная операция.');
+        $expectedMethod = in_array($action, ['session', 'read','requests','request-photo','tariff-map','tariff-book'], true) ? 'GET' : 'POST';
+        if (!in_array($action, ['session', 'login', 'logout', 'password', 'read', 'commit','requests','request-photo','tariff-map','tariff-book'], true)) throw new JksApiError(404, 'action', 'Неизвестная операция.');
         if ($method !== $expectedMethod) { header('Allow: ' . $expectedMethod); throw new JksApiError(405, 'method', 'Недопустимый метод запроса.'); }
         $authenticated = $this->authenticated();
         if ($action === 'session') return $this->sessionPayload($authenticated);
@@ -280,6 +311,9 @@ final class JksAdminApi {
         if ($action === 'password') return $this->changePassword($this->body());
         // Release the session lock for potentially slow GitHub requests.
         session_write_close();
+        if ($action === 'tariff-map' || $action === 'tariff-book') {
+            $this->sendTariffFile($action === 'tariff-book');
+        }
         if ($action==='requests') return (new JksRequestStore($this->privateDir))->listing(max(1,(int)($_GET['page'] ?? 1)));
         if ($action==='request-photo') {
             if (!is_string($_GET['id'] ?? null) || !is_string($_GET['file'] ?? null)) throw new JksApiError(404,'photo_missing','Фотография не найдена.');

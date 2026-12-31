@@ -216,7 +216,11 @@ test('mobile icon navigation keeps explicit accessible names and tooltips when t
   submit(window, 'admin-login-form');
   await tick(); await tick();
   const links = [...document.querySelectorAll('.snav a')];
-  assert.equal(links.length, Object.keys(COLLECTIONS).length + 3);
+  assert.equal(links.length, Object.keys(COLLECTIONS).length + 4);
+  const map = document.querySelector('.snav a[href="/api/admin.php?action=tariff-map"]');
+  assert.equal(map.target, '_blank');
+  assert.equal(map.rel, 'noopener noreferrer');
+  assert.equal(map.title, 'Карта тарифов (в новой вкладке)');
   for (const link of links) {
     const visibleLabel = link.querySelector('.t').textContent.replace(' ↗', '');
     assert.ok(link.getAttribute('aria-label').includes(visibleLabel));

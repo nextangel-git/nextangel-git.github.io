@@ -105,7 +105,9 @@ test('PHP sessions, login, CSRF, password rotation, rate limits and missing conf
     for (const header of res.headers.getSetCookie()) cookie = header.split(';')[0];
     assert.ok(!text.includes('TEST_ONLY_NO_NETWORK_TOKEN'));
     assert.ok(!text.includes('password_hash'));
-    const data = res.headers.get('content-type') === 'image/png' ? { base64: text } : JSON.parse(text);
+    const mime = res.headers.get('content-type') || '';
+    const data = mime === 'image/png' ? { base64: text }
+      : mime.startsWith('application/json') ? JSON.parse(text) : { text };
     if (data.csrf) csrf = data.csrf;
     return { res, data };
   }
@@ -117,7 +119,7 @@ test('PHP sessions, login, CSRF, password rotation, rate limits and missing conf
   reply = await request('login', { username: 'test', password }, { Origin: 'https://attacker.invalid' }); assert.equal(reply.res.status, 403);
   reply = await request('login', { username: 'test', password }, { 'X-CSRF-Token': 'bad' }); assert.equal(reply.res.status, 403);
   reply = await request('read&file=houses.json'); assert.equal(reply.res.status, 401);
-  for (const action of ['requests', 'read&file=requests.json', `request-photo&id=${recordId}&file=photo-1.png`]) {
+  for (const action of ['tariff-map', 'tariff-book', 'requests', 'read&file=requests.json', `request-photo&id=${recordId}&file=photo-1.png`]) {
     reply = await request(action); assert.equal(reply.res.status, 401); assert.ok(!JSON.stringify(reply.data).includes('Private text'));
   }
   reply = await request('login', { username: 'test', password, captchaToken: '' }); assert.equal(reply.res.status, 422);
@@ -127,6 +129,22 @@ test('PHP sessions, login, CSRF, password rotation, rate limits and missing conf
   await fs.writeFile(path.join(directory, 'login-limits.json'), '{}');
   reply = await request('login', { username: 'test', password }); assert.equal(reply.res.status, 200); assert.equal(reply.data.authenticated, true);
   assert.notEqual(cookie, anonymousCookie); assert.notEqual(csrf, anonymousCsrf); assert.equal(reply.data.user.username, 'test');
+  reply = await request('tariff-map'); assert.equal(reply.res.status, 404);
+  const marker = '<main>LOCAL_TEST_ONLY</main><script>void 0</script>';
+  await fs.writeFile(path.join(directory, 'tariffs-2027.json'), JSON.stringify({
+    html: Buffer.from(marker).toString('base64'), xlsx: Buffer.from('PK\x03\x04LOCAL_BOOK').toString('base64')
+  }));
+  reply = await request('tariff-map&file=../config.php');
+  assert.equal(reply.res.status, 200);
+  assert.match(reply.data.text, /LOCAL_TEST_ONLY/);
+  const nonce = reply.data.text.match(/<script nonce="([^"]+)">/)[1];
+  assert.ok(reply.res.headers.get('content-security-policy').includes("'nonce-" + nonce + "'"));
+  assert.match(reply.res.headers.get('cache-control'), /no-store/);
+  assert.equal(reply.res.headers.get('x-frame-options'), 'DENY');
+  reply = await request('tariff-book');
+  assert.equal(reply.res.status, 200);
+  assert.match(reply.res.headers.get('content-disposition'), /attachment/);
+  assert.match(reply.data.text, /LOCAL_BOOK/);
   reply = await request('read&file=houses.json'); assert.equal(reply.res.status, 200); assert.deepEqual(reply.data.data, []);
   for (const action of ['requests', 'read&file=requests.json']) {
     reply = await request(action); assert.equal(reply.res.status, 200); assert.equal(reply.data.total, 1); assert.equal(reply.data.data[0].text, 'Private text'); assert.ok(!JSON.stringify(reply.data).includes('private-fingerprint'));
@@ -141,6 +159,9 @@ test('PHP sessions, login, CSRF, password rotation, rate limits and missing conf
   const oldCookie = cookie;
   reply = await request('password', { currentPassword: password, newPassword }); assert.equal(reply.res.status, 200); assert.notEqual(cookie, oldCookie);
   reply = await request('logout', {}); assert.equal(reply.data.authenticated, false);
+  for (const action of ['tariff-map', 'tariff-book']) {
+    reply = await request(action); assert.equal(reply.res.status, 401);
+  }
   reply = await request('login', { username: 'test', password }); assert.equal(reply.res.status, 401);
   reply = await request('login', { username: 'test', password: newPassword }); assert.equal(reply.res.status, 200);
   // A session idle beyond 30 minutes is rejected server-side, even with a valid cookie.
