@@ -262,7 +262,7 @@ final class JksAdminApi {
     }
     // Only dispatched after the normal HTTPS, host and admin session checks.
     private function sendTariffFile(bool $book): void {
-        $path = $this->privateDir . '/tariffs-2027.json';
+        $path = $this->privateDir . '/tariffs-2027-billing.json';
         $raw = is_file($path) && !is_link($path) && filesize($path) <= 4000000
             ? @file_get_contents($path) : false;
         $data = is_string($raw) ? json_decode($raw, true) : null;
