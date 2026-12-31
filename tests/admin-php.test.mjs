@@ -131,7 +131,7 @@ test('PHP sessions, login, CSRF, password rotation, rate limits and missing conf
   assert.notEqual(cookie, anonymousCookie); assert.notEqual(csrf, anonymousCsrf); assert.equal(reply.data.user.username, 'test');
   reply = await request('tariff-map'); assert.equal(reply.res.status, 404);
   const marker = '<main>LOCAL_TEST_ONLY</main><script>void 0</script>';
-  await fs.writeFile(path.join(directory, 'tariffs-2027-compare.json'), JSON.stringify({
+  await fs.writeFile(path.join(directory, 'tariffs-2027-median.json'), JSON.stringify({
     html: Buffer.from(marker).toString('base64'), xlsx: Buffer.from('PK\x03\x04LOCAL_BOOK').toString('base64')
   }));
   reply = await request('tariff-map&file=../config.php');
